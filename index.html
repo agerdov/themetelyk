@@ -333,6 +333,12 @@
         
         
         
+        /* Where to use MixMatch: iPhone and the web. Android gets its button here when it is out. */
+        .get-mixmatch { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 10px 0 14px; }
+        .get-button { flex: 1 1 180px; max-width: 260px; padding: 13px 20px; border-radius: 8px; border: 2px solid #6d28d9; background: #6d28d9; color: #fff; font-size: 1rem; font-weight: 600; text-align: center; text-decoration: none; }
+        .get-button.get-web { background: transparent; color: #6d28d9; }
+        .get-button:hover, .get-button:focus-visible { background: #5b21b6; border-color: #5b21b6; color: #fff; }
+
         /* SWSH Buttons - Match MixMatch Style */
         .instagram-button,
         .detroit-button {
@@ -1006,7 +1012,10 @@
                             <div class="carousel-dots"></div>
                         </div>
                     </div>
-                    <button class="cta-button" disabled>App Store (coming soon)</button>
+                    <div class="get-mixmatch">
+                        <a href="https://apps.apple.com/us/app/mixmatch-prove-whos-better/id6753729294" class="get-button">Get it for iPhone</a>
+                        <a href="https://themetelyk.com/mixmatch/" class="get-button get-web">Use it on the web</a>
+                    </div>
                     <a href="https://themetelyk.com/mixmatch/privacy/" target="_blank" rel="noopener" class="privacy-button">Privacy Policy</a>
                 </div>
 
@@ -1047,7 +1056,10 @@
             <p>MixMatch is a sports stat-tracking app that lets friends connect, compete, and prove who's better in games like tennis and basketball, inspired by Alan's tennis rivalry with his friend Drew Mix.</p>
             <p class="coming-soon-text"><strong>More sports and stats are on the way.</strong></p>
             <p>To provide feedback, discuss partnerships, or provide feature requests, reach out to <a href="mailto:alan@themetelyk.com">alan@themetelyk.com</a></p>
-            <button class="cta-button" disabled>App Store (Coming Soon)</button>
+            <div class="get-mixmatch">
+                <a href="https://apps.apple.com/us/app/mixmatch-prove-whos-better/id6753729294" class="get-button">Get it for iPhone</a>
+                <a href="https://themetelyk.com/mixmatch/" class="get-button get-web">Use it on the web</a>
+            </div>
             <a href="https://themetelyk.com/mixmatch/privacy/" target="_blank" rel="noopener" class="privacy-button">Privacy Policy</a>
             <img src="./assets/mixmatch-logo-blue.png" alt="MixMatch logo" class="logo-large" loading="lazy" decoding="async">
         </div>
