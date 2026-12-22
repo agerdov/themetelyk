@@ -120,7 +120,14 @@
     limit: 'Free accounts (no Pro of any kind) stopped at the guest limit in the range, out of free accounts that added a guest or were stopped. "At the limit now" is a current count, not a range count.',
     history_shared: 'Accounts that shared or copied a history message in the range (the "Send history" feature).',
     offer: 'Accounts that were shown the Pro offer in the range, and what they did with it: started a purchase, cancelled in the store sheet, or hit a store error. Counted per account, not per view. iPhone only.',
-    paid: 'Real App Store purchases only: not sandbox (TestFlight, App Review), not refunded. "New in range" counts the first real purchase per account in the range. The amount of money is not tracked here.',
+    paid: 'Real App Store purchases only: not sandbox (TestFlight, App Review), not refunded. "New in range" counts the first real purchase per account in the range. The money itself is under Revenue.',
+    first_game: 'New accounts that could first be used in the range and are at least 7 days old: how soon they entered their own first matchup, and in which sport. The time runs from when the account could first be used (since 2026-12-18 that is the moment it was made). A matchup someone else recorded with them in it does not count, and neither does one they deleted.',
+    by_source: 'New accounts that started in the range, by what they answered to "How\'d you hear about us?". Recorded: a first matchup within 7 days, of accounts at least 7 days old. Another day: recorded again on a later local day within 14 days of that first matchup, of those at least 14 days past it. Saw the offer and Paid are up to now. Self-reported, so an ad and an ordinary post on the same app are easy to mix up.',
+    revenue: 'Money charged by the App Store in production, from the purchase events RevenueCat sends, by the day of the charge and in the currency paid. Refunds are taken off. TestFlight and App Review (sandbox), complimentary grants and your own test accounts are never in it. Counted since the day shown.',
+    proceeds: 'RevenueCat\'s estimate, in US dollars, of what is left after Apple\'s share and tax. Apple\'s own payment report is the final word.',
+    stuck: 'Production charges more than 15 minutes old, not refunded and not moved to another account, where no Pro purchase was ever written for the account. A current count, not tied to the range. Anything above 0 needs a look.',
+    silent: 'Accounts whose store record says they paid while no charge event ever arrived for them. Then the revenue shown is too low: compare it with RevenueCat. A current count, not tied to the range.',
+    restore: 'Accounts that tapped Restore purchases and what they got: Pro back, nothing found, or an error. "Paid, not confirmed at once" is an account the store charged while the app could not yet see Pro; most clear by themselves within minutes. iPhone only, from the first update that counts them.',
     complimentary: 'Accounts with a complimentary (manual or promo) Pro grant that is live right now. A current count: it is not tied to the range and is never counted as paid.',
     pro_conv: 'Of accounts first shown the Pro offer in the range at least 30 days ago: how many paid for real within 30 days of the first view.',
     acquisition: 'What new accounts answered to "How\'d you hear about us?", as they gave it. "Skipped" is a person who finished the questions without choosing; "No answer" is nothing on record (older accounts, or they never got to the question). The free text beside "Other" is never a channel. People who arrived by claiming history are not asked and have their own row. Counted by when the account was created; verified and activated are counted apart. This is self-reported, not verified campaign attribution.',
@@ -477,12 +484,12 @@
       glance(o, G, Gp, R, Rp, RT, S, Sp, GU, GUp, PR, PRp),
       trends(o),
       h('div', { class: 'sechead' }, h('h2', null, 'Details'), expand),
-      growthSection(o, G, Gp),
+      growthSection(o, G, Gp, o.funnel && o.funnel.current),
       recordingSection(o, R, Rp, RT),
       sportsSection(o, S, Sp),
       guestsSection(o, GU, GUp),
-      proSection(o, PR, PRp),
-      sourcesSection(o, A),
+      proSection(o, PR, PRp, o.purchases && o.purchases.current),
+      sourcesSection(o, A, o.funnel && o.funnel.current),
       spendSection(o),
       manageSection(o),
       gapsSection(o),
@@ -546,13 +553,27 @@
       card({ q: 'Guests becoming customers?', label: 'Guests claimed', value: GU.claimed, cur: GU.claimed, prev: GUp && GUp.claimed,
         sub: fmt(GU.created) + ' created · ' + (c.guests ? 'claimed within 60 days: ' + xofy(c.claimed_email + c.claimed_link, c.guests) : 'none old enough for the 60-day rate'), help: DEFS.guests_claimed }),
       card({ q: 'Making money?', label: 'New paid Pro', value: PR.paid_in_range, cur: PR.paid_in_range, prev: PRp && PRp.paid_in_range,
-        sub: fmt(PR.paid_ever) + ' paid ever · ' + fmt(PR.complimentary_now) + ' complimentary', extra: h('div', { class: 'flag' }, 'Amounts not tracked here'), help: DEFS.paid }),
+        sub: fmt(PR.paid_ever) + ' paid ever · ' + fmt(PR.complimentary_now) + ' complimentary', extra: revenueLines(o.purchases && o.purchases.current), help: DEFS.paid }),
       totals.length
         ? card({ q: 'Marketing paying off?', label: 'Spend', value: money(totals[0].cents, totals[0].currency), cur: totals[0].cents, prev: spendPrev, dfmt: function (v) { return money(v, totals[0].currency); }, dmin: 2000,
           extra: totals.length > 1 ? h('div', { class: 'also' }, totals.slice(1).map(function (t) { return h('div', { class: 'num' }, '+ ' + money(t.cents, t.currency)); })) : null, sub: costSub, help: DEFS.cost })
         : card({ q: 'Marketing paying off?', label: 'Spend', na: 'No spend entered for this range', sub: 'Add it under Manage spend below', help: DEFS.cost }),
     ];
     return h('section', { class: 'glance', 'aria-label': 'At a glance' }, h('div', { class: 'cards' }, cards));
+  }
+
+  /** Net money in the range, one line per currency. */
+  function revenueLines(M) {
+    if (!M) return h('div', { class: 'flag' }, 'Revenue not available yet');
+    if (!M.by_currency.length) return h('div', { class: 'also' }, 'No App Store charge in range');
+    return h('div', { class: 'also' }, M.by_currency.map(function (m) { return h('div', { class: 'num' }, money(m.cents, m.currency) + ' net'); }));
+  }
+  function minutesText(m) {
+    m = Number(m);
+    if (m < 1) return 'under a minute';
+    if (m < 90) return plural(m, 'minute');
+    if (m < 2880) return plural(Math.round(m / 60), 'hour');
+    return plural(Math.round(m / 1440), 'day');
   }
 
   // ---- trends: two charts -------------------------------------------------------------------------------------------------
@@ -565,7 +586,21 @@
   }
 
   // ---- details -----------------------------------------------------------------------------------------------------------
-  function growthSection(o, G, Gp) {
+  function firstGame(F) {
+    if (!F) return null;
+    var g = F.first_game;
+    var body = g.accounts ? table(['New accounts at least 7 days old', 'Count'], [
+      ['Recorded a first matchup within 7 days', xofy(g.recorded_7d, g.accounts)],
+      ['Of those, within 10 minutes', xofy(g.within_10m, g.recorded_7d)],
+      ['Of those, within an hour', xofy(g.within_1h, g.recorded_7d)],
+      ['Of those, within a day', xofy(g.within_24h, g.recorded_7d)],
+      ['Typical time to the first matchup (median)', g.median_minutes === null ? '—' : minutesText(g.median_minutes)],
+      ['First matchup was', g.sports.length ? g.sports.map(function (s) { return s.name + ' ' + fmt(s.n); }).join(' · ') : '—']], { num: [1], wrap: [0, 1] })
+      : emptyNote('No new account in this range is 7 days old yet.');
+    return [sub3('First matchup', DEFS.first_game), body];
+  }
+
+  function growthSection(o, G, Gp, F) {
     var a = G.activation;
     var codeSince = G.code_logged_since;
     var codeNote = codeSince && (!o.range.from || codeSince > o.range.from) ? 'logged from ' + day(codeSince, true) : null;
@@ -592,6 +627,7 @@
         tile({ label: 'Not verified yet', value: xofy(G.unverified, G.accounts_created), help: DEFS.verified_24h }),
         tile({ label: 'All accounts', value: G.accounts_total_end, sub: fmt(G.accounts_verified_end) + ' verified · ' + fmt(G.accounts_new_end) + ' new · ' + fmt(G.accounts_migrated_end) + ' from the old app', help: DEFS.accounts_total })),
       h('div', { class: 'two' }, funnel, cohort),
+      firstGame(F),
       a.immature ? note(fmt(a.immature) + ' of the ' + fmt(a.accounts) + ' new accounts are under 7 days old; their first week is not finished, so the fractions leave them out.', true) : null,
     ]);
   }
@@ -658,7 +694,26 @@
     ]);
   }
 
-  function proSection(o, PR, PRp) {
+  function revenuePart(M) {
+    if (!M) return note('Revenue is not available: the server does not answer it yet.', true);
+    var since = M.webhook_since ? 'Counted since ' + day(M.webhook_since, true) + '.' : 'No purchase event has arrived yet.';
+    var ev = M.restore_events_since;
+    return [
+      sub3('Revenue', DEFS.revenue),
+      M.by_currency.length ? table(['Currency', 'Charged', 'Refunded', 'Net'], M.by_currency.map(function (m) { return [m.currency, money(m.charged, m.currency), money(m.refunded, m.currency), money(m.cents, m.currency)]; }), { num: [1, 2, 3] }) : emptyNote('No App Store charge in this range. ' + since),
+      h('div', { class: 'tiles' },
+        tile({ label: 'Charges', value: M.charges, sub: fmt(M.refunds) + ' refunded' + (M.amount_unknown ? ' · ' + fmt(M.amount_unknown) + ' without an amount' : ''), help: DEFS.revenue }),
+        tile({ label: 'Estimated proceeds', value: M.proceeds_usd_cents === null ? '—' : money(M.proceeds_usd_cents, 'USD'), sub: !M.charges ? 'no charge in range' : M.proceeds_usd_cents === null ? 'a charge came without the estimate' : 'after Apple and tax', help: DEFS.proceeds }),
+        tile({ label: 'Charged without Pro', value: M.charged_without_pro, sub: M.charged_without_pro ? 'needs a look' : 'none open', help: DEFS.stuck }),
+        tile({ label: 'Paid without a charge on record', value: M.paid_without_charge, sub: M.paid_without_charge ? 'revenue above is too low' : 'none', help: DEFS.silent })),
+      h('div', { class: 'kv small muted' }, h('span', null, 'Never in revenue: '), h('span', null, 'sandbox purchases ', h('b', null, fmt(M.sandbox_charges))), h('span', null, 'your own test purchases ', h('b', null, fmt(M.own_test_charges)))),
+      sub3('Restores and unconfirmed purchases', DEFS.restore),
+      ev === null ? note('None seen yet. Counted only from the app update that adds it, so this is "not measured", not zero.', true)
+        : table(['Accounts, counted from ' + day(ev, true), 'Count'], [['Restored Pro', fmt(M.restored)], ['Restore found nothing', fmt(M.restore_none)], ['Restore failed', fmt(M.restore_failed)], ['Paid, not confirmed at once', fmt(M.unconfirmed)]], { num: [1] }),
+    ];
+  }
+
+  function proSection(o, PR, PRp, M) {
     var ev = evState(PR.events_since, o.range), c = PR.conversion_30d;
     var summary = fmt(PR.paid_in_range) + ' new paid · ' + fmt(PR.paid_ever) + ' paid ever · ' + (PR.saw_offer === null ? 'offer views not measured yet' : fmt(PR.saw_offer) + ' saw the offer');
     return section('pro', 'Pro: offer and purchases', summary, [
@@ -670,13 +725,14 @@
         tile({ label: 'Paid, ever', value: PR.paid_ever, sub: 'up to the end of the range', help: DEFS.paid }),
         tile({ label: 'Complimentary now', value: PR.complimentary_now, sub: 'live grants, never counted as paid', help: DEFS.complimentary })),
       h('div', { class: 'kv small muted' }, h('span', null, 'Left out of "paid": '), h('span', null, 'sandbox ', h('b', null, fmt(PR.sandbox))), h('span', null, 'refunded ', h('b', null, fmt(PR.refunded))), h('span', null, 'unclear ', h('b', null, fmt(PR.unclear)))),
+      revenuePart(M),
       sub3('Purchase conversion', DEFS.pro_conv),
       c === null ? note('Not measured before 2.1.0 reaches people.', true) : c.shown ? table(['Accounts first shown the offer 30+ days ago', 'Count'], [['Paid for real within 30 days', xofy(c.paid, c.shown)]], { num: [1] }) : emptyNote('Nobody first shown the offer in this range is 30 days old yet.'),
-      note('Web purchases and revenue amounts are not tracked here. Purchase reporting has to be verified once with a real production purchase before these numbers can be trusted.', true),
+      note('Web purchases are not tracked here. Purchase reporting has to be verified once with a real production purchase before these numbers can be trusted.', true),
     ]);
   }
 
-  function sourcesSection(o, A) {
+  function sourcesSection(o, A, F) {
     var max = Math.max.apply(null, A.rows.map(function (r) { return r.created; }).concat([1]));
     var live = A.rows.filter(function (r) { return r.created || r.verified || r.cohort; });
     var rows = live.map(function (r) {
@@ -687,6 +743,10 @@
     return section('sources', 'Where new customers come from', top ? top + ' (self-reported)' : 'No new account in this range', [
       h('div', { class: 'h3row' }, h('span', { class: 'small muted' }, 'What people answered when asked; not verified campaign attribution.'), i.button), i.text,
       rows.length ? table(['Said they came from', 'Created', 'Verified', '', 'Activated in 7 days'], rows, { num: [1, 2, 4] }) : emptyNote('No new account was created in this range.'),
+      F && F.by_source.length ? [sub3('What they went on to do', DEFS.by_source),
+        table(['Said they came from', 'Started', 'Recorded in 7 days', 'Recorded on another day', 'Saw the Pro offer', 'Paid'], F.by_source.map(function (r) {
+          return [r.label, fmt(r.started), r.mature ? xofy(r.recorded_7d, r.mature) : '—', r.return_of ? xofy(r.returned_14d, r.return_of) : '—', r.saw_offer === null ? 'not measured' : fmt(r.saw_offer), fmt(r.paid)];
+        }), { num: [1, 2, 3, 4, 5] }), h('p', { class: 'muted small' }, 'A dash means nobody from that source is old enough to judge yet.')] : null,
     ]);
   }
 

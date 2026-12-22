@@ -196,6 +196,8 @@ details.fold > summary .count { font-weight: 400; color: var(--muted); font-size
   details.sec > summary .sum { flex-basis: 100%; }
 }
 @media (max-width: 480px) {
+  /* a label beside one value fits a phone: long words wrap, so the value is never off to the side */
+  tr > :first-child:nth-last-child(2), tr > :first-child:nth-last-child(2) + * { white-space: normal; }
   .top .btn { min-height: 34px; padding: 4px 10px; font-size: 13px; }
   .top .wm-sub { display: none; }
 }
