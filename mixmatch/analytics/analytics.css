@@ -183,7 +183,37 @@ details.fold { border-top: 1px solid var(--border); margin-top: 14px; padding-to
 details.fold > summary { cursor: pointer; font-weight: 600; font-size: 14px; min-height: 36px; display: flex; align-items: center; gap: 8px; }
 details.fold > summary .count { font-weight: 400; color: var(--muted); font-size: 13px; }
 
+/* overview */
+.cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 12px; }
+.gap { margin-top: 12px; margin-bottom: 12px; }
+#home .h3row, .panel .h3row { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; }
+.panel .h3row:first-child { margin-top: 0; }
+#home .kv { gap: 6px 22px; }
+ul.feed { list-style: none; margin: 0 0 8px; padding: 0; }
+ul.feed li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+ul.feed li:last-child { border-bottom: 0; }
+ul.feed li > span { min-width: 0; overflow-wrap: anywhere; }
+ul.feed time { white-space: nowrap; }
+.who { font-weight: 600; text-decoration: none; min-height: 0; overflow-wrap: anywhere; text-align: left; }
+.who:hover { text-decoration: underline; }
+.step { display: grid; grid-template-columns: minmax(0, 210px) minmax(40px, 1fr) minmax(90px, auto); gap: 4px 12px; align-items: center; padding: 6px 0; font-size: 14px; }
+.step .num { text-align: right; }
+.track { height: 12px; border-radius: 6px; background: var(--soft); overflow: hidden; }
+.track .fill { display: block; height: 100%; background: var(--c1); border-radius: 6px; }
+dialog.person { width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 32px); border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--card); color: var(--text); overflow: auto; }
+dialog.person::backdrop { background: rgba(0, 0, 0, .5); }
+dialog.person h2 { overflow-wrap: anywhere; }
+dialog.person thead { display: none; }
+
 @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .cards.three { grid-template-columns: 1fr; }
+  .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .step { grid-template-columns: minmax(0, 1fr) auto; }
+  .step .track { grid-column: 1 / -1; grid-row: 2; }
+}
 @media (max-width: 640px) {
   .two { grid-template-columns: 1fr; }
   .qcard .value { font-size: 34px; }

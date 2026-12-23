@@ -43,7 +43,7 @@
   <h1 id="title">Add a friend on MixMatch</h1>
   <p>Track your games, your stats and your rivalries with friends.</p>
   <a class="button main" id="open" href="mixmatch:///">Open in MixMatch</a>
-  <a class="button second" href="https://apps.apple.com/us/app/mixmatch-prove-whos-better/id6753729294">Get MixMatch for iPhone</a>
+  <a class="button second" id="get" href="https://apps.apple.com/us/app/mixmatch-prove-whos-better/id6753729294">Get MixMatch for iPhone</a>
   <section id="steps">
     <h2>New to MixMatch?</h2>
     <ol>
@@ -62,6 +62,11 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  // Until the Google Play listing is public, an Android phone has no app to open or get: both buttons lead to the web app,
+  // which has the same person's page. Set this to true (docs/rebuild/75 §5) once the listing can be installed by anyone.
+  var PLAY_LIVE = false;
+  var android = /Android/i.test(navigator.userAgent);
+  var web = android && !PLAY_LIVE;
   function read() {
     var raw = '';
     try { raw = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* not a link we made */ }
@@ -71,9 +76,18 @@
     document.title = name ? 'Add ' + name + ' · MixMatch' : 'Add a friend · MixMatch';
     Array.prototype.forEach.call(document.querySelectorAll('.who'), function (el) { el.textContent = name || 'them'; });
     $('open').hidden = !m;
-    $('open').href = m ? 'mixmatch:///?add=' + encodeURIComponent(raw) : 'mixmatch:///';
-    $('steps').hidden = !m;
-    $('search').hidden = !name;
+    $('open').href = web ? '/mixmatch/friend?to=' + encodeURIComponent(raw) : m ? 'mixmatch:///?add=' + encodeURIComponent(raw) : 'mixmatch:///';
+    $('steps').hidden = !m || web;
+    $('search').hidden = !name || web;
+    if (web) {
+      $('open').textContent = 'Open MixMatch on the web';
+      $('get').hidden = !!m;
+      $('get').textContent = 'Open MixMatch on the web';
+      $('get').href = '/mixmatch/';
+    } else if (android) {
+      $('get').textContent = 'Get MixMatch for Android';
+      $('get').href = 'https://play.google.com/store/apps/details?id=com.themetelyk.mixmatch';
+    }
     $('broken').hidden = !!m;
   }
   $('copy').addEventListener('click', function () {
