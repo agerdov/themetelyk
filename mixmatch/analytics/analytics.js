@@ -131,11 +131,11 @@
     limit: 'Free accounts (no Pro of any kind) stopped at the guest limit in the range, out of free accounts that added a guest or were stopped. "At the limit now" is a current count, not a range count.',
     history_shared: 'Accounts that shared or copied a history message in the range (the "Send history" feature).',
     offer: 'Accounts that were shown the Pro offer in the range, and what they did with it: started a purchase, cancelled in the store sheet, or hit a store error. Counted per account, not per view. iPhone only.',
-    paid: 'Real App Store purchases only: not sandbox (TestFlight, App Review), not refunded. "New in range" counts the first real purchase per account in the range. The money itself is under Revenue.',
+    paid: 'Real purchases only (App Store, Google Play, web): not sandbox (TestFlight, App Review), not refunded. "New in range" counts the first real purchase per account in the range. The money itself is under Revenue.',
     first_game: 'New accounts that could first be used in the range and are at least 7 days old: how soon they entered their own first matchup, and in which sport. The time runs from when the account could first be used (since 2026-12-18 that is the moment it was made). A matchup someone else recorded with them in it does not count, and neither does one they deleted.',
     by_source: 'New accounts that started in the range, by what they answered to "How\'d you hear about us?". Recorded: a first matchup within 7 days, of accounts at least 7 days old. Another day: recorded again on a later local day within 14 days of that first matchup, of those at least 14 days past it. Saw the offer and Paid are up to now. Self-reported, so an ad and an ordinary post on the same app are easy to mix up.',
-    revenue: 'Money charged by the App Store in production, from the purchase events RevenueCat sends, by the day of the charge and in the currency paid. Refunds are taken off. TestFlight and App Review (sandbox), complimentary grants and your own test accounts are never in it. Counted since the day shown.',
-    proceeds: 'RevenueCat\'s estimate, in US dollars, of what is left after Apple\'s share and tax. Apple\'s own payment report is the final word.',
+    revenue: 'Money charged in production by the App Store, Google Play and on the web, from the purchase events RevenueCat sends, by the day of the charge and in the currency paid. Refunds are taken off. TestFlight and App Review (sandbox), complimentary grants and your own test accounts are never in it. Counted since the day shown.',
+    proceeds: 'RevenueCat\'s estimate, in US dollars, of what is left after the store\'s share or card fee and tax. The store\'s own payment report is the final word.',
     stuck: 'Production charges more than 15 minutes old, not refunded and not moved to another account, where no Pro purchase was ever written for the account. A current count, not tied to the range. Anything above 0 needs a look.',
     silent: 'Accounts whose store record says they paid while no charge event ever arrived for them. Then the revenue shown is too low: compare it with RevenueCat. A current count, not tied to the range.',
     restore: 'Accounts that tapped Restore purchases and what they got: Pro back, nothing found, or an error. "Paid, not confirmed at once" is an account the store charged while the app could not yet see Pro; most clear by themselves within minutes. iPhone only, from the first update that counts them.',
@@ -747,7 +747,7 @@
   /** Net money in the range, one line per currency. */
   function revenueLines(M) {
     if (!M) return h('div', { class: 'flag' }, 'Revenue not available yet');
-    if (!M.by_currency.length) return h('div', { class: 'also' }, 'No App Store charge in range');
+    if (!M.by_currency.length) return h('div', { class: 'also' }, 'No charge in range');
     return h('div', { class: 'also' }, M.by_currency.map(function (m) { return h('div', { class: 'num' }, money(m.cents, m.currency) + ' net'); }));
   }
   function minutesText(m) {
@@ -882,10 +882,11 @@
     var ev = M.restore_events_since;
     return [
       sub3('Revenue', DEFS.revenue),
-      M.by_currency.length ? table(['Currency', 'Charged', 'Refunded', 'Net'], M.by_currency.map(function (m) { return [m.currency, money(m.charged, m.currency), money(m.refunded, m.currency), money(m.cents, m.currency)]; }), { num: [1, 2, 3] }) : emptyNote('No App Store charge in this range. ' + since),
+      M.by_currency.length ? table(['Currency', 'Charged', 'Refunded', 'Net'], M.by_currency.map(function (m) { return [m.currency, money(m.charged, m.currency), money(m.refunded, m.currency), money(m.cents, m.currency)]; }), { num: [1, 2, 3] }) : emptyNote('No charge in this range. ' + since),
+      (M.by_store || []).length ? table(['Store', 'Charges', 'Refunds', 'Net, US dollars'], M.by_store.map(function (s) { return [{ APP_STORE: 'App Store', PLAY_STORE: 'Google Play', STRIPE: 'Web', RC_BILLING: 'Web' }[s.store] || 'Not named', fmt(s.charges), fmt(s.refunds), s.usd_cents === null ? '—' : money(s.usd_cents, 'USD')]; }), { num: [1, 2, 3] }) : null,
       h('div', { class: 'tiles' },
         tile({ label: 'Charges', value: M.charges, sub: fmt(M.refunds) + ' refunded' + (M.amount_unknown ? ' · ' + fmt(M.amount_unknown) + ' without an amount' : ''), help: DEFS.revenue }),
-        tile({ label: 'Estimated proceeds', value: M.proceeds_usd_cents === null ? '—' : money(M.proceeds_usd_cents, 'USD'), sub: !M.charges ? 'no charge in range' : M.proceeds_usd_cents === null ? 'a charge came without the estimate' : 'after Apple and tax', help: DEFS.proceeds }),
+        tile({ label: 'Estimated proceeds', value: M.proceeds_usd_cents === null ? '—' : money(M.proceeds_usd_cents, 'USD'), sub: !M.charges ? 'no charge in range' : M.proceeds_usd_cents === null ? 'a charge came without the estimate' : 'after store share or card fee, and tax', help: DEFS.proceeds }),
         tile({ label: 'Charged without Pro', value: M.charged_without_pro, sub: M.charged_without_pro ? 'needs a look' : 'none open', help: DEFS.stuck }),
         tile({ label: 'Paid without a charge on record', value: M.paid_without_charge, sub: M.paid_without_charge ? 'revenue above is too low' : 'none', help: DEFS.silent })),
       h('div', { class: 'kv small muted' }, h('span', null, 'Never in revenue: '), h('span', null, 'sandbox purchases ', h('b', null, fmt(M.sandbox_charges))), h('span', null, 'your own test purchases ', h('b', null, fmt(M.own_test_charges)))),
