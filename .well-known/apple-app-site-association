@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["M4GF6FC6CG.com.themetelyk.mixmatch"],
+        "components": [{ "/": "/mixmatch/add/" }, { "/": "/mixmatch/add" }]
+      }
+    ]
+  }
+}
