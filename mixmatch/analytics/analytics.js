@@ -839,6 +839,12 @@
       sub3('Still recording later', DEFS.host), host,
       sub3('Account retention', DEFS.account), acct,
       sub3('From player to host', DEFS.player_to_host), p2h,
+      o.messages && o.messages.length ? [sub3('What came of the emails'),
+        table(['Email', 'Sent', 'Recorded within 7 days', 'Within 30 days', 'Unsubscribed'], o.messages.map(function (m) {
+          var name = { first_matchup: 'First matchup recap', inactivity: 'Reminder' + ({ result: ': results', poker: ': poker', discovery: ': other sports' }[m.variant] || ''), first_game: 'First game' }[m.kind] || m.kind;
+          return [name, fmt(m.sent), fmt(m.recorded_7d), fmt(m.recorded_30d), fmt(m.unsubscribed)];
+        }), { num: [1, 2, 3, 4], wrap: [0] }),
+        h('p', { class: 'muted small' }, 'Everyone since each was switched on, not only this range. A matchup recorded afterwards is what counts; opens are not tracked.')] : null,
       sub3('Accounts that opened the app', DEFS.opened_only),
       trendChart({ kind: 'line', labels: pts.map(function (p) { return seriesLabel(p, bucket); }), partial: partialIndex(pts), series: [{ label: 'Opened the app', values: pts.map(function (p) { return p.opened_app; }) }], na: 'Not measured before 2.1.0 reaches people. Shown only for periods from the day app opens began to be collected.' }),
     ]);

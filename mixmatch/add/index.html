@@ -66,7 +66,10 @@
   // which has the same person's page. Set this to true (docs/rebuild/75 §5) once the listing can be installed by anyone.
   var PLAY_LIVE = false;
   var android = /Android/i.test(navigator.userAgent);
-  var web = android && !PLAY_LIVE;
+  // a computer has no app to open either: it gets the same person's page on the web. (An iPad says it is a Mac.)
+  var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  var computer = !apple && !android;
+  var web = computer || (android && !PLAY_LIVE);
   function read() {
     var raw = '';
     try { raw = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* not a link we made */ }
@@ -81,9 +84,11 @@
     $('search').hidden = !name || web;
     if (web) {
       $('open').textContent = 'Open MixMatch on the web';
-      $('get').hidden = !!m;
-      $('get').textContent = 'Open MixMatch on the web';
-      $('get').href = '/mixmatch/';
+      $('get').hidden = !!m && !computer;
+      if (!computer || !m) {
+        $('get').textContent = 'Open MixMatch on the web';
+        $('get').href = '/mixmatch/';
+      }
     } else if (android) {
       $('get').textContent = 'Get MixMatch for Android';
       $('get').href = 'https://play.google.com/store/apps/details?id=com.themetelyk.mixmatch';
