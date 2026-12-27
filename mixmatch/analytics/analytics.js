@@ -789,6 +789,7 @@
     ].filter(function (c) { return c && (!c.more || state.users.more); });
   }
   function renderUsers() {
+    if (!state.users.who) state.users = freshUsers(); // the page was loaded on this tab
     var U = state.users, list = h('div', { id: 'users-list' }), timer = null;
     refreshBtn.disabled = false;
     var again = function () { U.page = 0; loadUsers(list); }, named = WHO.some(function (g) { return g[1].some(function (w) { return w[0] === U.who; }); });
