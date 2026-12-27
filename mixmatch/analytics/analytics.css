@@ -315,6 +315,14 @@ h4 { margin: 14px 0 6px; font-size: 14px; }
 .evhead.organic .shape, .evmark.organic * { fill: var(--ev-organic); } .evhead.paid .shape, .evmark.paid * { fill: var(--ev-paid); } .evhead.email .shape, .evmark.email * { fill: var(--ev-email); }
 .chart svg.evmark, .evmark { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; }
 .evbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
-.evtip { max-width: 260px; margin-top: 4px; }
+.evtip, .tip .evtip div { white-space: normal; }
+.evtip { width: 240px; margin-top: 4px; }
 .evform { display: grid; gap: 8px; }
 .evform .field { width: 100%; }
+.evlist { list-style: none; margin: 6px 0 0; padding: 0; }
+.evlist li { display: flex; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); }
+.evlist li > svg { flex: none; margin-top: 4px; }
+.evlist li > div { min-width: 0; }
+.evlist button { text-align: left; }
+/* a swatch inside a chart is not the chart: without this the line graphs' tooltip drew each one as wide as itself */
+.chart svg.swatch { display: inline-block; width: 18px; height: 8px; }

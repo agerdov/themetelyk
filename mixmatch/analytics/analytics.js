@@ -473,9 +473,9 @@
       var move = function (ev) {
         var r = svg.getBoundingClientRect();
         var i = Math.min(n - 1, Math.max(0, Math.floor(((ev.clientX - r.left) / r.width * W - P.l) / slot)));
-        tip.replaceChildren(h('div', null, h('b', null, labels[i] + (opts.partial === i ? ' (so far)' : ''))), series.map(function (s, si) {
+        tip.replaceChildren.apply(tip, [h('div', null, h('b', null, labels[i] + (opts.partial === i ? ' (so far)' : '')))].concat(series.map(function (s, si) {
           return h('div', null, h('span', { style: 'color:' + colors[si] }, '● '), s.label + ': ', s.values[i] === null ? 'not measured' : fmt(s.values[i]));
-        }), marks ? marks.at(i) : []);
+        }), marks ? marks.at(i, (ev.clientX - r.left) / r.width * W) : []));
         tip.hidden = false;
         tip.style.left = Math.max(0, Math.min(wrap.clientWidth - tip.offsetWidth, x(i) / W * r.width - tip.offsetWidth / 2)) + 'px';
       };
@@ -521,7 +521,7 @@
       var marks = Math.min(n, W < 520 ? 3 : 6), seen = {};
       for (var q = 0; q < marks; q++) { var i = marks < 2 ? 0 : Math.round(q * (n - 1) / (marks - 1)); if (!seen[i]) svg.append(sv('text', { x: x(i), y: H - 6, 'text-anchor': n < 2 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle' }, day(opts.stops[i], years && W >= 520))); seen[i] = 1; }
       var starts = opts.starts || opts.stops.map(function (d, i) { return i ? shiftDay(opts.stops[i - 1], 1) : d; });
-      var events = eventLayer({ starts: starts, stops: opts.stops, sports: opts.sports || null, x: function (i, f) { return i === 0 ? x(0) : x(i - 1) + (x(i) - x(i - 1)) * f; }, top: P.t, height: ph, width: pw, right: W - P.r, tip: tip, wrap: wrap, W: W });
+      var events = eventLayer({ starts: starts, stops: opts.stops, sports: opts.sports || null, onPoints: true, x: function (i, f) { return i === 0 ? x(0) : x(i - 1) + (x(i) - x(i - 1)) * f; }, top: P.t, height: ph, width: pw, right: W - P.r, tip: tip, wrap: wrap, W: W });
       svg.append(events.under);
       var cross = sv('line', { class: 'cross', y1: P.t, y2: P.t + ph, visibility: 'hidden' }); svg.append(cross);
       S.forEach(function (s) {
@@ -532,7 +532,7 @@
       var move = function (ev) {
         var r = svg.getBoundingClientRect(), i = Math.min(n - 1, Math.max(0, Math.round(((ev.clientX - r.left) / r.width * W - P.l) / pw * (n - 1)))) || 0;
         cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
-        tip.replaceChildren.apply(tip, [h('div', null, h('b', null, (opts.bucket === 'week' ? 'Up to ' : '') + day(opts.stops[i], true)))].concat(S.slice().sort(function (a, b) { return b.values[i] - a.values[i]; }).map(function (s) { return h('div', { class: 'tiprow' }, swatch(s.look), h('span', null, s.label), h('b', { class: 'num' }, fmt(s.values[i]))); }), events.at(i)));
+        tip.replaceChildren.apply(tip, [h('div', null, h('b', null, (opts.bucket === 'week' ? 'Up to ' : '') + day(opts.stops[i], true)))].concat(S.slice().sort(function (a, b) { return b.values[i] - a.values[i]; }).map(function (s) { return h('div', { class: 'tiprow' }, swatch(s.look), h('span', null, s.label), h('b', { class: 'num' }, fmt(s.values[i]))); }), events.at(i, (ev.clientX - r.left) / r.width * W)));
         tip.hidden = false;
         tip.style.left = Math.max(0, Math.min(wrap.clientWidth - tip.offsetWidth, x(i) / W * r.width + (x(i) > W / 2 ? -tip.offsetWidth - 12 : 12))) + 'px';
       };
@@ -599,18 +599,18 @@
       var i = 0; while (i < n - 1 && c.stops[i] < d) i++;
       return c.x(i, Math.max(0, Math.min(1, (daysApart(c.starts[i], d) + (after ? 1 : 0)) / (daysApart(c.starts[i], c.stops[i]) + 1))));
     };
-    var under = sv('g', { class: 'events' }), heads = sv('g', { class: 'heads' }), taken = [];
+    var under = sv('g', { class: 'events' }), heads = sv('g', { class: 'heads' }), taken = [], xs = new Map();
     under.append(sv('defs', null, Object.keys(EVENT_KINDS).map(function (k) {
       var stop = function (o, a) { return sv('stop', { offset: o, style: 'stop-color:var(--ev-' + k + ');stop-opacity:' + a }); };
-      return [sv('linearGradient', { id: id + k + 'one', x1: 0, x2: 1, y1: 0, y2: 0 }, stop(0, 0.3), stop(1, 0)), sv('linearGradient', { id: id + k + 'run', x1: 0, x2: 0, y1: 0, y2: 1 }, stop(0, 0.24), stop(1, 0.05))];
+      return [sv('linearGradient', { id: id + k + 'one', x1: 0, x2: 1, y1: 0, y2: 0 }, stop(0, 0.22), stop(1, 0)), sv('linearGradient', { id: id + k + 'run', x1: 0, x2: 0, y1: 0, y2: 1 }, stop(0, 0.2), stop(1, 0.04))];
     })));
     list.forEach(function (e) {
-      var ranged = !!e.ends_on && e.ends_on !== e.starts_on, a = place(e.starts_on < first ? first : e.starts_on), planned = e.status === 'scheduled' || e.status === 'no_delivery';
+      var ranged = !!e.ends_on && e.ends_on !== e.starts_on, a = place(e.starts_on < first ? first : e.starts_on, c.onPoints), planned = e.status === 'scheduled' || e.status === 'no_delivery';
       var b = ranged ? place(eventEnd(e) > end ? end : eventEnd(e), true) : a + Math.min(34, Math.max(10, c.width * 0.045));
       under.append(sv('rect', { x: a.toFixed(1), y: c.top, width: Math.max(3, Math.min(b, c.right) - a).toFixed(1), height: c.height, fill: 'url(#' + id + e.kind + (ranged ? 'run' : 'one') + ')', opacity: planned ? 0.5 : 1 }),
         sv('line', { class: 'evline ' + e.kind, x1: a.toFixed(1), x2: a.toFixed(1), y1: c.top, y2: c.top + c.height, 'stroke-dasharray': ranged ? null : '3 3' }));
       var level = 0; while (taken.some(function (t) { return t[1] === level && Math.abs(t[0] - a) < 10; }) && level < 4) level++;
-      taken.push([a, level]);
+      taken.push([a, level]); xs.set(e, a);
       var head = sv('g', { class: 'evhead ' + e.kind, tabindex: 0, role: 'button', 'data-event': e.name, 'aria-label': EVENT_KINDS[e.kind] + ': ' + e.name + ', ' + eventDates(e), transform: 'translate(' + a.toFixed(1) + ',' + (c.top - 6 + level * 11) + ')' },
         sv('circle', { r: 9, fill: 'transparent' }), e.kind === 'paid' ? sv('rect', { class: 'shape', x: -4, y: -4, width: 8, height: 8 }) : e.kind === 'email' ? sv('path', { class: 'shape', d: 'M0,-5.5L5.5,0L0,5.5L-5.5,0Z' }) : sv('circle', { class: 'shape', r: 4.5 }));
       var show = function () { c.tip.replaceChildren(eventTip(e), h('div', { class: 'muted' }, 'Click or tap for details')); c.tip.hidden = false; c.tip.style.left = Math.max(0, Math.min(c.wrap.clientWidth - c.tip.offsetWidth, a / c.W * c.wrap.clientWidth - c.tip.offsetWidth / 2)) + 'px'; };
@@ -620,8 +620,9 @@
       head.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openEvent(e); } });
       heads.append(head);
     });
-    return { under: under, heads: heads, count: list.length, at: function (i) {
-      var on = list.filter(function (e) { return e.starts_on <= c.stops[i] && eventEnd(e) >= c.starts[i]; });
+    return { under: under, heads: heads, count: list.length, at: function (i, px) {
+      // the events of the point, and any whose marker is under the pointer
+      var on = list.filter(function (e) { return (e.starts_on <= c.stops[i] && eventEnd(e) >= c.starts[i]) || Math.abs(xs.get(e) - px) < 8; });
       return on.slice(0, 4).map(eventTip).concat(on.length > 4 ? [h('div', { class: 'muted' }, 'and ' + (on.length - 4) + ' more')] : []);
     } };
   }
@@ -679,11 +680,13 @@
     if (!state.camp) return panel(heading('Campaigns on the graphs'), h('p', { class: 'muted small' }, 'The campaign events could not be loaded. The graphs below are unmarked.'));
     var inDates = (state.camp.events || []).filter(function (e) { return e.starts_on <= to && eventEnd(e) >= from; });
     var shown = inDates.filter(function (e) { return state.marks[e.kind]; }).reverse();
-    var week = function (e) { var w = (e.after || [])[1]; return w ? fmt(w.registered) + ' (' + fmt(w.registered_before) + ')' + (w.complete ? '' : ' so far') : '—'; };
+    var week = function (e) { var w = e.after[1]; return fmt(w.registered) + ', ' + fmt(w.registered_before) + ' in the 7 before' + (w.complete ? '' : ' (so far)'); };
     var list = h('details', { class: 'tv', open: !!state.open.events, ontoggle: function () { state.open.events = list.open; rememberOpen(); } }, h('summary', null, plural(shown.length, 'event') + ' in these dates'),
-      shown.length ? table(['Date', 'Event', 'App shown', 'Numbers', 'Registered in 7 days (7 before)'], shown.map(function (e) {
-        return [h('span', { class: 'nowrap' }, eventDates(e)), h('span', null, eventMark(e.kind), ' ', h('button', { class: 'linkish', type: 'button', onclick: function () { openEvent(e); } }, e.name)), e.kind === 'email' ? '—' : e.shows_app === true ? 'Yes' : e.shows_app === false ? 'No' : 'Not checked', eventNumbers(e) || '—', week(e)];
-      }), { num: [4], wrap: [1, 3] }) : h('p', { class: 'muted small' }, 'None.'));
+      shown.length ? h('ul', { class: 'evlist' }, shown.map(function (e) {
+        var w = (e.after || [])[1];
+        return h('li', null, eventMark(e.kind), h('div', null, h('button', { class: 'linkish', type: 'button', onclick: function () { openEvent(e); } }, e.name),
+          h('div', { class: 'muted small' }, [eventDates(e), appText(e), eventNumbers(e) || null, w ? 'registered in 7 days: ' + week(e) : null].filter(Boolean).join(' · '))));
+      })) : h('p', { class: 'muted small' }, 'None.'));
     return panel(heading('Campaigns on the graphs'),
       h('div', { class: 'evbar' }, Object.keys(EVENT_KINDS).map(function (k) {
         return h('button', { type: 'button', class: 'pickb', 'data-kind': k, 'aria-pressed': String(state.marks[k]), onclick: function () { state.marks[k] = !state.marks[k]; redraw(); } }, eventMark(k), h('span', null, EVENT_KINDS[k]), h('b', { class: 'num' }, fmt(inDates.filter(function (e) { return e.kind === k; }).length)));
