@@ -103,7 +103,7 @@
     sport_growth: 'Matchups: all that were ever recorded in the sport up to each point. Players: different people who were in at least one completed matchup of it, whoever recorded it, counted once however often they played. Registered: players with an account at that time. Guests: players without one. A guest who later claimed an account is one person: a guest until the account existed, registered from then on, so the two always add up to all players. Recorded it: accounts that entered a matchup of it themselves. Two unclaimed guests who are really one person cannot be told apart. Players whose account was deleted are not counted. Interest answers are never in here.',
     label: 'Friends, family and helpers are people you know. Together with test accounts and your own they are left out of every number, unless you tick "Include people I know" at the top; test accounts and your own never come in. Labels are only for this page: emails and campaigns do not look at them.',
     sign_ins: 'Only the latest sign-in of each account is kept, and only since the move of 2026-12-09. Most people stay signed in, so few sign-ins does not mean few people.',
-    location: 'The country of the store or card someone bought Pro with; else the region their phone is set to; else the country the old app last saw them in, from their internet connection at the time. None of these proves where they live. Where none is known, the time zone of their phone is shown and called that.',
+    location: 'City and state or region come from the old app, which looked them up from the internet connection, so they are approximate. The country is that of the store or card someone bought Pro with; else the region their phone is set to; else the old app\'s. The old app\'s city is shown only when it is in that country. Nobody has typed in where they live, so none of this is reported by them, and a time zone is never turned into a place.',
     period: 'What happened during the range, by the day it was entered, against the same number of days before it. A matchup counts once however many people were in it, and a friendship once per pair.',
     sessions: 'A session is one person, one sport, one day it was played. Six Smash games in an evening are six matchups and one session, so sessions compare sports more fairly than matchups do.',
     super: 'Super users played in 10 or more completed matchups, in any sports, whoever recorded them. So someone can be a super user without having recorded anything themselves.',
@@ -732,7 +732,7 @@
   }
 
   // ---- Users --------------------------------------------------------------------------------------------------------------------
-  function freshUsers() { return { search: '', who: 'all', plan: 'any', sort: 'last_active', desc: true, page: 0, more: state.users.more, from: null, to: null, sport: null, recent: false, adoption: null, title: '' }; }
+  function freshUsers() { return { search: '', who: 'all', plan: 'any', sort: 'last_active', desc: true, page: 0, more: state.users.more, from: null, to: null, sport: null, recent: false, place: '', adoption: null, title: '' }; }
   var WHO = [['Everybody', [['all', 'Everybody'], ['new', 'Joined in the last 30 days'], ['active', 'Active in the last 30 days']]],
     ['Adoption', [['activated', 'Activated'], ['engaged', 'Engaged'], ['registered', 'Registered only'], ['super', 'Super users']]],
     ['Potential buyers', [['buyers', 'All potential buyers'], ['buyers_recent', '… active in the last 30 days'], ['history_near', 'Matchups: approaching (8–9)'], ['history_at', 'Matchups: reached (10+)'], ['guests_near', 'Guests: approaching (8–9)'], ['guests_at', 'Guests: reached (10)'], ['offer', 'Saw the offer or was stopped, 30 days'], ['free_recent', 'Free, activated, active in 30 days']]],
@@ -748,10 +748,17 @@
     if (r.guests) bars.push(meter(r.guests, o.guest_limit, 'guests'));
     return bars.length ? h('div', { class: 'meters' }, bars) : h('span', { class: 'muted' }, '—');
   }
-  /** Country when something says so; otherwise the time zone, called that. */
+  /** As much of the place as something recorded. Marked when it is a guess from a connection or a phone setting. */
   function place(r) {
+    if (r.place) return h('span', null, r.place, r.place_basis === 'store' ? null : h('span', { class: 'muted small', title: r.place_basis === 'device' ? 'The region their phone is set to' : 'From their internet connection when the old app last saw them' }, ' (approx.)'));
     if (r.country) return countryName(r.country);
-    return r.timezone ? h('span', { class: 'muted' }, r.timezone.split('/').pop().replace(/_/g, ' ') + ' time') : h('span', { class: 'muted' }, 'Unknown');
+    return h('span', { class: 'muted', title: r.timezone ? 'Only the time zone of their phone is known, ' + r.timezone.replace(/_/g, ' ') + ', and that is not turned into a place' : null }, 'Unknown');
+  }
+  /** The location line of a person's window: the place, how it is known, and where the old app saw them if that was another country. */
+  function placeText(p) {
+    var l = p.location; if (!l) return 'Unknown';
+    var how = l.place_basis === 'store' ? 'the country they bought Pro in' : l.place_basis === 'device' ? 'the region their phone is set to; approximate' : 'from their internet connection, seen by the old app; approximate';
+    return l.place + ' (' + how + ')' + (l.elsewhere ? '. The old app saw them in ' + l.elsewhere + '.' : '');
   }
   function labelSelect(r, done) {
     if (r.label === 'owner' || r.label === 'test account') return h('span', { class: 'muted' }, r.label === 'owner' ? 'Your own account' : 'Test account (fixed list)');
@@ -786,9 +793,10 @@
     refreshBtn.disabled = false;
     var again = function () { U.page = 0; loadUsers(list); }, named = WHO.some(function (g) { return g[1].some(function (w) { return w[0] === U.who; }); });
     var narrowed = !named || U.recent || U.adoption, all = function () { state.users = freshUsers(); renderUsers(); };
-    var search = h('input', { type: 'search', value: U.search, placeholder: 'Name, username or email', autocomplete: 'off', spellcheck: 'false', oninput: function (e) { U.search = e.target.value; clearTimeout(timer); timer = setTimeout(again, 300); } });
+    var search = h('input', { type: 'search', value: U.search, placeholder: 'Name, username, email or place', autocomplete: 'off', spellcheck: 'false', oninput: function (e) { U.search = e.target.value; clearTimeout(timer); timer = setTimeout(again, 300); } });
     build(clear(content), null, [
       h('div', { class: 'filters' }, h('label', { class: 'f' }, 'Search', search), select('Who', named ? WHO : [[U.who, U.title || 'Chosen people']].concat(WHO), U.who, function (v) { Object.assign(U, { who: v, from: null, to: null, sport: null, recent: false, adoption: null, title: '' }); renderUsers(); }),
+        h('span', { id: 'place-filter' }),
         select('Plan', [['any', 'Any plan'], ['free', 'Free'], ['complimentary', 'Complimentary'], ['paid', 'Paying']], U.plan, function (v) { U.plan = v; again(); }),
         h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: U.more, onchange: function (e) { U.more = e.target.checked; loadUsers(list); } }), 'All columns')),
       narrowed ? h('div', { class: 'note plain' }, 'Showing: ' + (U.title || 'chosen people') + '. ', h('button', { class: 'linkish', type: 'button', onclick: all }, 'Show everybody')) : null,
@@ -800,9 +808,12 @@
     var U = state.users, mine = ++asked;
     if (!list.firstChild) list.replaceChildren(h('p', { class: 'spin' }, 'Loading…'));
     list.setAttribute('aria-busy', 'true');
-    return api('users', { search: U.search, who: U.who, plan: U.plan, sort: U.sort, desc: U.desc, page: U.page, from: U.from, to: U.to, sport: U.sport, recent: U.recent, adoption: U.adoption, scope: state.known ? 'known' : 'organic' }).then(function (o) {
+    return api('users', { search: U.search, who: U.who, plan: U.plan, sort: U.sort, desc: U.desc, page: U.page, from: U.from, to: U.to, sport: U.sport, recent: U.recent, adoption: U.adoption, place: U.place, scope: state.known ? 'known' : 'organic' }).then(function (o) {
       if (mine !== asked) return;
       list.removeAttribute('aria-busy');
+      var slot = document.getElementById('place-filter'), places = (o.places || []).slice(0, 200);
+      if (U.place && !places.some(function (x) { return x.place === U.place; })) places.unshift({ place: U.place, n: 0 });
+      if (slot) slot.replaceChildren(select('Location', [['', 'Anywhere']].concat(places.map(function (x) { return [x.place, x.place + ' (' + fmt(x.n) + ')']; })), U.place, function (v) { U.place = v; U.page = 0; loadUsers(list); }));
       var first = o.offset + 1, last = o.offset + o.rows.length, help = infoButton(DEFS.adoption + ' ' + DEFS.buyers + ' ' + DEFS.plans + ' Recorded: matchups the person entered. Played in: every matchup they were in, whoever entered it. Last active: the last day with a product action. Location: ' + DEFS.location + ' ' + DEFS.sign_ins);
       var turn = function (by) { return function () { U.page += by; loadUsers(list).then(function () { content.scrollIntoView({ block: 'start' }); }); }; };
       build(clear(list), null, [
@@ -1024,7 +1035,7 @@
       p.months.some(function (m) { return m.days; }) ? trendChart({ title: 'By month', labels: p.months.map(function (m) { return monthName(m.month); }), partial: p.months.length - 1, series: [{ label: 'Matchups recorded', values: p.months.map(function (m) { return m.recorded; }) }, { label: 'Active days', values: p.months.map(function (m) { return m.days; }) }] }) : null,
       p.recent.length ? [h('h3', null, 'Latest matchups'), table(['Played', 'Sport', 'Players', 'Recorded by', 'Were they in it?'], p.recent.map(function (m) { return [day(m.played_day, true), m.sport, fmt(m.players), m.own ? 'Themselves' : m.by_id ? personButton(m.by_id, m.by_name) : 'A deleted account', m.played ? 'Yes' : 'No, entered for others']; }), { num: [2] })] : null,
       h('h3', null, 'What they told us'),
-      rows([['Sports they said they play', ask(list(p.interests))], ['Age', ask(p.age)], ['Gender', ask(p.gender)], ['Country', p.country ? countryName(p.country.code) + (p.country.basis === 'store' ? ' (where they bought Pro)' : p.country.basis === 'old_app' ? ' (where the old app last saw them)' : ' (phone setting, approximate)') : 'Unknown'], ['Time zone', p.timezone ? p.timezone.replace(/_/g, ' ') + ' (of their phone, not proof of where they live)' : 'Unknown'], ['Heard about it from', ask(p.source)]]),
+      rows([['Sports they said they play', ask(list(p.interests))], ['Age', ask(p.age)], ['Gender', ask(p.gender)], ['Location', placeText(p)], ['Time zone', p.timezone ? p.timezone.replace(/_/g, ' ') + ' (of their phone, not proof of where they live)' : 'Unknown'], ['Heard about it from', ask(p.source)]]),
       h('h3', null, 'Plan and limits'),
       rows([['Plan', PLAN_NAMES[p.plan] + (p.plan === 'complimentary' && p.grants.length ? ' (' + (p.grants.some(function (g) { return g.from_old_app; }) ? 'carried over from the old app' : 'a gift') + (p.grants[0].ends ? ', until ' + day(p.grants[0].ends, true) : '') + ')' : '')],
         ['Use of the free limits', limitText(p, p)],
