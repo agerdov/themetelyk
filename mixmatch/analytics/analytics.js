@@ -1,12 +1,12 @@
 /* MixMatch founder analytics. Plain JavaScript, no build step, no third-party code.
  *
  * This page holds no data and no secret. It asks for the passcode, trades it for a 4-hour session token from the owner-analytics
- * Edge Function (kept in sessionStorage, so closing the tab ends it), and draws what the function returns: aggregates only.
+ * Edge Function (kept in sessionStorage, so closing the tab ends it), and draws what the function returns.
  * Everything that comes from the server is put on the page as text, never as markup.
  *
- * Shape (owner, 2026-12-18): the questions a founder asks come first, each as one card with one number, its comparison and a
- * one-line context; then two trends; then everything else behind collapsed sections. Definitions sit behind the "i" buttons,
- * limits in the last section. What each number means is in docs/rebuild/52-founder-analytics.md.
+ * Shape (owner, 2026-12-26): Overview, Users, Sports, Revenue, and More for marketing and checks. A tab asks for its own numbers when it
+ * is opened. Every count of people opens the list of those people. Definitions sit behind the "i" buttons; what each number means is in
+ * docs/rebuild/104-founder-analytics-v2.md.
  */
 (function () {
   'use strict';
@@ -67,6 +67,7 @@
   }
   var NF = new Intl.NumberFormat('en-US');
   function fmt(v) { return v === null || v === undefined ? '—' : NF.format(v); }
+  var plain = fmt;
   /** "x of y", with a percentage only once y is 20 or more (a percentage of a handful is noise). */
   function xofy(n, of) {
     if (n === null || n === undefined || of === null || of === undefined) return '—';
@@ -94,37 +95,30 @@
 
   // ---- what each number means ------------------------------------------------------------------------------------------
   var DEFS = {
-    active: 'A person is active on a day when they opened MixMatch on their screen or recorded a matchup that day. "Recorded" entered at least one matchup themselves; "only looked" opened it and recorded nothing. Being put in someone else\'s matchup, getting a notification or an email, and anything the app does in the background are not activity. Your own accounts and test accounts are never counted.',
-    windows: 'Today is the day so far. "Last 7 days" and "last 30 days" are rolling: they end today and include it, and each is compared with the same number of days just before it. Each person counts once per window however often they came.',
-    average: 'The line is the average of that day and the six before it, so one busy evening does not look like a trend. It starts once seven days have been measured and ends yesterday, because today is not over.',
-    feed: 'New accounts, recorded matchups, new friendships, claimed history, purchases and refunds, newest first. Opening the app is not listed: only the day is kept, not the time. Tap a name for that person.',
-    totals: 'Everything up to now. Guests are players without an account; claimed ones have become someone\'s account. Matchups include those carried over from the old app. Paying: a real, not refunded purchase. Complimentary: a live gift or promo.',
+    adoption: 'Every registered account is exactly one of three. Activated: recorded at least one completed matchup. Engaged: did something else (added a guest, sent or accepted a friend request, made a custom sport, made a league or accepted an invitation to one) but has not recorded a matchup. Registered only: none of these. Opening the app, signing in and the sign-up questions do not count, nor does being put in a matchup or a league by someone else. A matchup started and not finished stays on the phone, so it cannot be counted.',
+    activation_rate: 'Activated accounts out of all registered accounts at the end of the range, compared with the day before the range began. "New accounts" is the same for accounts made in the range only.',
+    active_people: 'DAU, WAU and MAU: different people who did at least one product action in the last 1, 7 or 30 days, whatever their adoption. A product action: recorded a matchup, added a guest, sent or accepted a friend request, made a custom sport, made a league or accepted an invitation to one. Opening the app is not enough. The old app\'s matchups, guests and friendships kept their original times, so this reads back to the start.',
+    period: 'What happened during the range, by the day it was entered, against the same number of days before it. A matchup counts once however many people were in it, and a friendship once per pair.',
+    sessions: 'A session is one person, one sport, one day it was played. Six Smash games in an evening are six matchups and one session, so sessions compare sports more fairly than matchups do.',
+    super: 'Super users played in 10 or more completed matchups, in any sports, whoever recorded them. So someone can be a super user without having recorded anything themselves.',
+    buyers: 'Potential buyers are Free accounts near or at a real limit. Matchups: a Free account can look back on its latest 10 in EACH sport, counted over every matchup it played in. Recording is never blocked; older matchups stay saved and Pro shows them. Guests: a Free account can keep 10 active guests, and the 11th cannot be added. 8 or 9 is approaching, 10 or more is reached. Someone near both is counted once in the total. These are counts for now; the past cannot be rebuilt, because guests can be archived.',
+    paying: 'Paying customers have a real purchase that was not refunded. TestFlight and App Review purchases, gifts, Pro carried over from the old app and your own accounts are never counted.',
+    weekly: 'Weeks run Sunday to Saturday; the first one here is still running. Came back: active that week and in some earlier week. Activated: recorded their first matchup ever.',
+    months: 'Accounts by the month they were made, and what they have become since. A new month has had less time.',
+    plans: 'Free: no Pro. Complimentary: a gift, or Pro carried over from the old app; it has no limits and has paid nothing here. Paying: a real purchase.',
+    sport_people: 'People recorded that sport in the range. First time: they had never recorded it before. Played in it: were ever in a matchup of it, whoever recorded it. A custom sport named like a built-in one is counted with the built-in one; singles and doubles are the same sport.',
+    interests: 'What people ticked when asked which sports they play (the old app\'s survey and the questions today), and how many of those same people were ever in a matchup of that sport here. What people say is kept apart from what they do.',
+    feed: 'New accounts, recorded matchups, new friendships, claimed history, purchases and refunds, newest first. Tap a name for that person.',
     journey: 'New accounts at least 7 days old that started in the range. Recorded: their own first matchup within 7 days. Came back: recorded again on another day within 14 days, of those at least 14 days past the first. Paid: up to now.',
-    limits: 'Free accounts within two of a free limit, or past it. Recording is always unlimited: the history window only sets how many matchups in each sport a Free account can look back on. People active most recently come first.',
-    top: 'Who recorded the most matchups in the range, and on how many different days.',
     country: 'Known in one of two ways: the country of the store or card someone bought Pro with, or the region their phone is set to. The second is a setting, not a location, so it is approximate. A time zone alone is never turned into a country, and nobody is asked.',
     about: 'From the optional questions and the old app\'s survey. An age given in the old survey is moved on by the years since. Only counts are shown, and never for fewer than five people.',
-    always: 'Test accounts, imported (old app) matchups and deleted matchups are never counted. Days are local days in America/Chicago. A "new" account was made on or after 2026-12-09 and was not carried over from the old app; carried-over accounts are reported apart. Three different things are counted and never mixed: new accounts (created, verified or not), verified accounts (the email address was proven by its code) and activated customers (a new account that recorded a matchup within 7 days of when it could first be used). An account does not need to be verified to be activated.',
+    always: 'On this tab, new accounts and their first weeks are measured from the move of 2026-12-09; the other tabs go back to the start. Three things are counted apart: new accounts (created, verified or not), verified accounts (the address was proven by its code) and activated customers (a new account that recorded a matchup within 7 days of when it could first be used). An account does not need to be verified to be activated. Your own accounts, test accounts and deleted matchups are never counted. Days are local days in America/Chicago.',
     code_requests: 'Distinct email addresses that asked for a sign-up code in the range. Resends and repeat tries collapse into one. Code emails have been logged only since the day shown.',
     accounts_created: 'New accounts created in the range, whether or not their email address is ever verified. Since 2026-12-18 an account can be used at once and its address is verified later (or never); before that the account row existed from the first code request, so people who never entered the code are counted here too.',
     verified: 'New accounts whose email address was verified (the code entered) in the range, not necessarily created in it. Not the same as activated: an unverified account can play, and a verified one may never record. Accounts made before 2026-12-18 count as verified from the moment they were confirmed.',
     verified_24h: 'Of the accounts created in the range: address verified within 24 hours, verified later, or still not verified now. Not verified is not a failed sign-up: those accounts can still be used and are counted in activation below.',
     accounts_total: 'Every account that could be used by the end of the range, verified or not, split into new accounts and accounts carried over from the old app. The verified count is the part whose address is proven.',
     activation: 'New accounts that could first be used in the range and are at least 7 days old, and what they did in their first 7 days from that moment: recorded a matchup (this is activated; verified or not), arrived with history a friend had recorded (they claimed a guest as they verified), appeared in someone else\'s matchup, or opened the app (2.1.0 and later only). Accounts under 7 days old are left out of the fractions until their week is up.',
-    recorders: 'Accounts that created at least one counted matchup in the range, whether or not they played in it. Edits do not count.',
-    matchups: 'Counted matchups created in the range (by the day they were recorded, not played).',
-    two_plus: 'Recorders with a counted matchup on two or more different local days inside the range.',
-    first_time: 'New accounts whose very first counted matchup was recorded in the range.',
-    reactivated: 'Accounts carried over from the old app that recorded their first counted matchup in this app in the range. A returning host, not an acquisition.',
-    appeared: 'Accounts that played in a matchup someone else recorded in the range and recorded none themselves. This measures their host\'s activity, not theirs.',
-    opened_only: 'Accounts that opened the app in the range but neither recorded nor appeared in a matchup. Needs MixMatch 2.1.0 or later on their phone; people still on 2.0.0 look absent here.',
-    population: 'What each account (verified or not) had done by the end of the range: recorder (created a counted matchup), recorded only (appears in others\' matchups, created none), or neither. A recorded-only account that starts recording moves to recorder.',
-    repeat: 'Of recorders whose first counted matchup fell in the range and is at least 7 or 14 days old: how many recorded again on a later local day within 7 or 14 days. Carried-over accounts are shown apart: they are returning hosts.',
-    host: 'Of recorders whose first matchup fell in the range: how many recorded again in days 1-30, 31-60, 61-90 or 121-150 after their first. Only recorders old enough to have lived through the whole window are counted.',
-    account: 'Of new accounts that could first be used in the range (from the first day app opens were collected): how many opened the app or recorded in each window after that, split by what they had done by then. App opens exist for 2.1.0 and later only.',
-    player_to_host: 'Of accounts first seen in someone else\'s matchup in the range (at least 30 days ago): how many went on to record their own matchup within 30 days.',
-    poker: 'Recurring poker hosts: recorded poker nights on 3 or more different dates, counting only nights both played and recorded in the 60 days before the end of the range (old nights typed in afterwards do not count), out of everyone who recorded a poker night in those 60 days.',
-    sports: 'Counted matchups created in the range, by sport, and how many different accounts recorded them.',
     guests_created: 'Guests (players without an account) created by counted accounts in the range, and how many have no counted matchup yet.',
     guests_claimed: 'Guests claimed by a real account in the range. A claim through an accepted link offer counts as "by link", otherwise "by email".',
     guest_conv: 'Of guests whose first counted matchup fell in the range and is at least 60 days old: how many were claimed within 60 days of it. Guests that never played are not failures and are counted apart.',
@@ -149,7 +143,7 @@
   };
 
   // ---- state -----------------------------------------------------------------------------------------------------------
-  var state = { token: null, range: '30d', compare: true, data: null, loading: false, spend: null, open: {}, folds: {} };
+  var state = { token: null, tab: 'overview', range: '30d', bucket: 'day', data: null, spend: null, open: {}, folds: {}, metric: 'matchups', sport: null, sportMetric: 'people', sportSort: 'people', users: {} };
   try { state.token = sessionStorage.getItem(TOKEN_KEY); } catch (e) { /* storage may be blocked: the session then lasts until reload */ }
   try { state.open = JSON.parse(sessionStorage.getItem(OPEN_KEY) || '{}') || {}; } catch (e) { state.open = {}; }
   var root = document.getElementById('app');
@@ -157,7 +151,8 @@
   function rememberOpen() { try { sessionStorage.setItem(OPEN_KEY, JSON.stringify(state.open)); } catch (e) { /* kept in memory only */ } }
 
   function signOut(message) {
-    state.token = null; state.data = null; state.spend = null;
+    state.token = null; state.data = null; state.spend = null; state.users = {}; asked++;
+    var open = document.getElementById('person'); if (open) open.remove();
     try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* nothing to remove */ }
     renderGate(message || '');
   }
@@ -213,51 +208,70 @@
   }
 
   // ---- the frame -------------------------------------------------------------------------------------------------------
-  var content, homeBox, stamp, compareBox, refreshBtn;
-  function renderApp() {
-    var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Date range' }, [['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days'], ['all', 'All']].map(function (r) {
-      return h('button', { type: 'button', 'aria-pressed': String(state.range === r[0]), 'data-range': r[0], onclick: function () { state.range = r[0]; syncControls(); load(false); } }, r[1]);
+  var TABS = [['overview', 'Overview'], ['users', 'Users'], ['sports', 'Sports'], ['revenue', 'Revenue'], ['more', 'More']];
+  var ACTIONS = { overview: 'dashboard', sports: 'sports', revenue: 'revenue', more: 'overview' };
+  var content, stamp, refreshBtn, bucketSeg, rangeSeg, asked = 0;
+  function seg(label, options, attr, pick) {
+    return h('div', { class: 'seg', role: 'group', 'aria-label': label }, options.map(function (r) {
+      var attrs = { type: 'button', onclick: function () { pick(r[0]); syncControls(); load(false); } };
+      attrs[attr] = r[0];
+      return h('button', attrs, r[1]);
     }));
-    compareBox = h('input', { type: 'checkbox', checked: state.compare, onchange: function (e) { state.compare = e.target.checked; if (state.data) renderData(); } });
-    refreshBtn = h('button', { class: 'btn small', type: 'button', onclick: function () { loadHome(true); load(true); }, 'aria-label': 'Refresh the numbers' }, 'Refresh');
+  }
+  function renderApp() {
+    rangeSeg = seg('Date range', [['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days'], ['all', 'All']], 'data-range', function (v) { state.range = v; state.bucket = v === '90d' ? 'week' : 'day'; });
+    bucketSeg = seg('Points of the chart', [['day', 'Daily'], ['week', 'Weekly']], 'data-bucket', function (v) { state.bucket = v; });
+    refreshBtn = h('button', { class: 'btn small', type: 'button', onclick: function () { load(true); }, 'aria-label': 'Refresh the numbers' }, 'Refresh');
     stamp = h('span', { class: 'stamp' });
     content = h('div', { id: 'content' });
-    homeBox = h('div', { id: 'home' });
     root.replaceChildren(
       h('header', { class: 'top' }, brand(false), h('div', { class: 'bar' }, refreshBtn, h('button', { class: 'btn small', type: 'button', onclick: function () { signOut('Signed out.'); } }, 'Sign out'))),
-      homeBox,
-      h('div', { class: 'sechead' }, h('h2', null, 'A closer look')),
-      h('div', { class: 'bar controls' }, seg, h('label', { class: 'check small' }, compareBox, 'Compare'), stamp),
+      h('nav', { class: 'tabs', 'aria-label': 'Sections' }, TABS.map(function (t) { return h('button', { type: 'button', 'data-tab': t[0], onclick: function () { if (t[0] === 'users' && state.tab !== 'users') state.users = freshUsers(); go(t[0]); } }, t[1]); })),
+      h('div', { class: 'bar controls' }, rangeSeg, bucketSeg, stamp),
       content
     );
     syncControls();
   }
   function syncControls() {
-    root.querySelectorAll('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-range') === state.range)); });
-    compareBox.disabled = state.range === 'all';
-    compareBox.parentNode.hidden = state.range === 'all';
+    var mark = function (attr, value, name) { root.querySelectorAll('[' + attr + ']').forEach(function (b) { b.setAttribute(name, String(b.getAttribute(attr) === value)); }); };
+    mark('data-range', state.range, 'aria-pressed'); mark('data-bucket', state.bucket, 'aria-pressed');
+    root.querySelectorAll('[data-tab]').forEach(function (b) { if (b.getAttribute('data-tab') === state.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    rangeSeg.hidden = state.tab === 'users'; // the list has its own filters
+    bucketSeg.hidden = (state.tab !== 'overview' && state.tab !== 'sports') || (state.range !== '30d' && state.range !== '90d');
   }
-
-  function start() {
-    renderApp();
-    loadHome(false);
-    load(false);
-    loadSpendLists();
+  function tabFromAddress() { var t = location.hash.slice(1); return TABS.some(function (x) { return x[0] === t; }) ? t : 'overview'; }
+  /** Opens a tab. It becomes part of the address, so Back returns from a list of people to the count it was opened from. */
+  function go(tab) {
+    if (tab !== tabFromAddress()) history.pushState(null, '', '#' + tab);
+    state.tab = tab; syncControls(); load(false);
+    window.scrollTo(0, 0);
   }
+  function openUsers(who, plan, sort) { state.users = Object.assign(freshUsers(), { who: who || 'all', plan: plan || 'any', sort: sort || 'last_active' }); go('users'); }
+  window.addEventListener('popstate', function () { if (!state.token) return; state.tab = tabFromAddress(); syncControls(); load(false); });
 
+  function start() { state.tab = tabFromAddress(); renderApp(); load(false); }
+
+  /** Asks for the open tab's numbers. An answer that comes back after another question was asked is dropped. */
   function load(refresh) {
-    state.loading = true;
+    var mine = ++asked, tab = state.tab;
+    state.data = null; stamp.textContent = '';
+    if (tab === 'users') return renderUsers();
+    if (tab === 'more') loadSpendLists();
     refreshBtn.disabled = true;
     content.replaceChildren(h('p', { class: 'spin' }, 'Loading…'));
-    return api('overview', { range: state.range, refresh: !!refresh }).then(function (data) {
-      state.data = data; state.loading = false; refreshBtn.disabled = false;
-      renderData();
+    return api(ACTIONS[tab], { range: state.range, bucket: state.bucket, refresh: !!refresh }).then(function (data) {
+      if (mine !== asked) return;
+      refreshBtn.disabled = false;
+      var r = data.range;
+      stamp.textContent = (r.from ? day(r.from) + ' – ' + day(r.to, true) : 'All time to ' + day(r.to, true)) + (data.data_as_of ? ' · as of ' + when(data.data_as_of) : '');
+      if (tab === 'more') { state.data = data; renderData(); } else ({ overview: renderOverview, sports: renderSports, revenue: renderRevenue })[tab](data);
     }).catch(function (e) {
-      state.loading = false; if (refreshBtn) refreshBtn.disabled = false;
-      if (e.message === 'session ended') return;
-      content.replaceChildren(h('div', { class: 'note' }, 'Could not load the numbers: ' + (e.message || 'unknown error') + '. '), h('button', { class: 'btn', type: 'button', onclick: function () { load(false); } }, 'Try again'));
+      if (mine !== asked || e.message === 'session ended') return;
+      refreshBtn.disabled = false;
+      failed('Could not load the numbers: ' + (e.message || 'unknown error') + '. ', function () { load(false); });
     });
   }
+  function failed(text, again) { content.replaceChildren(h('div', { class: 'note' }, text), h('button', { class: 'btn', type: 'button', onclick: again }, 'Try again')); }
 
   function loadSpendLists() {
     return api('spend_list').then(function (r) { state.spend = r; if (state.data) renderSpendLists(); }).catch(function () { /* the lists show their own empty state */ });
@@ -285,10 +299,10 @@
 
   // New-account data begins here: before it nothing could have been recorded, so an earlier period is "no data", not zero.
   var MEASURE_START = '2026-12-09';
-  /** What the comparison covers: off, available (the whole previous period is on or after the start of data) or not available. */
+  /** What the comparison covers: the period before this one. Only the "More" tab compares this way; the others write the earlier number out. */
   function compareStatus() {
     var r = state.data && state.data.range;
-    if (!state.compare || !r || r.key === 'all' || !r.previous) return { on: false };
+    if (!r || r.key === 'all' || !r.previous) return { on: false };
     return { on: true, from: r.previous.from, to: r.previous.to, measured: r.previous.from >= MEASURE_START };
   }
   /** o: since (first day this number was measured; default: the day new-account data began), fmt (how to write a value), min (below this a percentage is noise). */
@@ -343,35 +357,6 @@
     return tile(o);
   }
 
-  /** A decision card: the question, one number, its comparison, one line of context, and a sparkline when there is a series.
-   *  q: question; label: metric name; value; na; sub; cur/prev; spark: [numbers or null]; help. */
-  function card(o) {
-    var help = o.help ? infoButton(o.help) : null;
-    var text = typeof o.value === 'number' ? fmt(o.value) : o.value;
-    var size = typeof text === 'string' && text.length > 12 ? ' xlong' : typeof text === 'string' && text.length > 8 ? ' long' : '';
-    return h('div', { class: 'qcard' },
-      h('div', { class: 'q' }, o.q),
-      h('div', { class: 'label' }, h('span', null, o.label), help && help.button),
-      o.na ? h('div', { class: 'value na' }, o.na) : h('div', { class: 'value' + size }, text),
-      o.extra || null,
-      h('div', { class: 'row' },
-        !o.na && o.cur !== undefined ? delta(o.cur, o.prev, { since: o.since, fmt: o.dfmt, min: o.dmin }) : null,
-        o.spark && o.spark.some(function (v) { return v !== null; }) ? sparkline(o.spark) : null),
-      o.sub ? h('div', { class: 'sub' }, o.sub) : null,
-      help && help.text);
-  }
-  function sparkline(values) {
-    var W = 72, H = 22, n = values.length;
-    var known = values.filter(function (v) { return v !== null; });
-    var max = Math.max.apply(null, known.concat([1]));
-    var x = function (i) { return n > 1 ? (i / (n - 1)) * (W - 2) + 1 : W / 2; };
-    var y = function (v) { return H - 2 - (v / max) * (H - 4); };
-    var d = '', open = false;
-    values.forEach(function (v, i) { if (v === null) { open = false; return; } d += (open ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1) + ' '; open = true; });
-    return sv('svg', { class: 'spark', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, 'aria-hidden': 'true' },
-      sv('path', { d: d, fill: 'none', stroke: 'var(--c1)', 'stroke-width': 1.75, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-  }
-
   /** A collapsed section: title, a one-line summary of its key figures, and the body behind it. Open state is remembered. */
   function section(id, title, summary, body) {
     var open = state.open[id] === true;
@@ -387,7 +372,7 @@
   function table(head, rows, opts) {
     opts = opts || {};
     return h('div', { class: 'scroll' }, h('table', null,
-      h('thead', null, h('tr', null, head.map(function (c, i) { return h('th', { class: opts.num && opts.num.indexOf(i) >= 0 ? 'num' : null }, c); }))),
+      head.some(Boolean) ? h('thead', null, h('tr', null, head.map(function (c, i) { return h('th', { class: opts.num && opts.num.indexOf(i) >= 0 ? 'num' : null }, c); }))) : null,
       h('tbody', null, rows.map(function (r) { return h('tr', null, r.map(function (c, i) { return h('td', { class: opts.num && opts.num.indexOf(i) >= 0 ? 'num' : (opts.wrap && opts.wrap.indexOf(i) >= 0 ? 'wrap' : null) }, c); })); }))));
   }
   var toastTimer = null;
@@ -409,7 +394,7 @@
   }
   /** kind: 'column' or 'line'. series: [{label, values (null = not measured)}]. partial: index of a still-running last period. */
   function trendChart(opts) {
-    var labels = opts.labels, series = opts.series, kind = opts.kind || 'column';
+    var labels = opts.labels, series = opts.series, kind = opts.kind || 'column', fmt = opts.fmt || plain;
     var columns = series.filter(function (s) { return kind === 'column' && !s.line; });
     var wrap = h('div', { class: 'chart' });
     var colors = ['var(--c1)', 'var(--c2)'];
@@ -484,36 +469,24 @@
   function seriesLabel(p, bucket) { return bucket === 'week' ? 'Week of ' + day(p.start) : day(p.start); }
   function partialIndex(pts) { for (var i = 0; i < pts.length; i++) if (pts[i].partial) return i; return -1; }
 
-  // ---- the data --------------------------------------------------------------------------------------------------------
+  // ---- the More tab --------------------------------------------------------------------------------------------------------
   function renderData() {
     var o = state.data;
-    var r = o.range;
-    stamp.textContent = (r.from ? day(r.from) + ' – ' + day(r.to, true) : 'All time to ' + day(r.to, true)) + ' · as of ' + when(o.data_as_of);
-    var G = o.growth.current, Gp = o.growth.previous, R = o.recording.current, Rp = o.recording.previous, RT = o.retention.current;
-    var S = o.sports.current, Sp = o.sports.previous, GU = o.guests.current, GUp = o.guests.previous, PR = o.pro.current, PRp = o.pro.previous;
-    var A = o.acquisition.current;
     var expand = h('div', { class: 'expand small' },
       h('button', { class: 'linkish', type: 'button', onclick: function () { setAll(true); } }, 'Expand all'),
       ' · ',
       h('button', { class: 'linkish', type: 'button', onclick: function () { setAll(false); } }, 'Collapse all'));
-    // a problem is said near the top; "nothing needs attention" waits below
-    var health = healthStatus(o.health), trouble = / bad/.test(' ' + health.className);
     build(clear(content), null, [
+      healthStatus(o.health),
+      h('div', { class: 'sechead' }, h('h2', null, 'New accounts, guests and marketing'), expand),
+      h('p', { class: 'muted small' }, 'New accounts on this tab are the ones made in the new app, from ' + day(MEASURE_START, true) + ' on, so there can be fewer than on the Overview.'),
       compareLine(),
-      trouble ? health : null,
-      journey(o.funnel && o.funnel.current, PR),
-      sportsSection(o, S, Sp),
-      limitsSection(o.people),
-      topSection(o.people),
+      journey(o.funnel && o.funnel.current),
+      growthSection(o, o.growth.current, o.growth.previous, o.funnel && o.funnel.current),
+      sourcesSection(o, o.acquisition.current, o.funnel && o.funnel.current),
       audienceSection(o.audience),
-      sourcesSection(o, A, o.funnel && o.funnel.current),
-      h('div', { class: 'sechead' }, h('h2', null, 'Everything else'), expand),
-      trouble ? null : health,
-      section('questions', 'Eight questions, with trends', 'New customers, activation, recording, return, poker, guests, money, marketing', [glance(o, G, Gp, R, Rp, RT, S, Sp, GU, GUp, PR, PRp), trends(o)]),
-      growthSection(o, G, Gp, o.funnel && o.funnel.current),
-      recordingSection(o, R, Rp, RT),
-      guestsSection(o, GU, GUp),
-      proSection(o, PR, PRp, o.purchases && o.purchases.current),
+      guestsSection(o, o.guests.current, o.guests.previous),
+      messagesSection(o.messages),
       spendSection(o),
       manageSection(o),
       gapsSection(o),
@@ -524,49 +497,243 @@
     content.querySelectorAll('details.sec').forEach(function (d) { d.open = open; });
   }
 
-  // ---- Overview: who is active, today, the newest activity, lifetime totals ----------------------------------------------
-  function loadHome(refresh) {
-    homeBox.replaceChildren(h('p', { class: 'spin' }, 'Loading…'));
-    return api('home', { refresh: !!refresh }).then(renderHome).catch(function (e) {
-      if (e.message === 'session ended') return;
-      homeBox.replaceChildren(h('div', { class: 'note' }, 'Could not load the overview: ' + (e.message || 'unknown error') + '. '), h('button', { class: 'btn', type: 'button', onclick: function () { loadHome(false); } }, 'Try again'));
-    });
+  // ---- pieces of the tabs ----------------------------------------------------------------------------------------------------
+  function pct(n, of, digits) { return of ? (n / of * 100).toFixed(digits === undefined ? 1 : digits) + '%' : '—'; }
+  function usd(v) { return money(Math.round(Number(v) * 100), 'USD'); }
+  /** The number, and how it differs from the period before. The earlier value is always written out: a percentage of a handful is noise. */
+  function change(cur, prev, before) {
+    if (prev === null || prev === undefined) return null;
+    var d = cur - prev;
+    var text = (d === 0 ? 'same as ' : (d > 0 ? '▲ ' : '▼ ') + (prev >= 20 ? Math.round(Math.abs(d) / prev * 100) + '% ' : '') + (d > 0 ? 'up from ' : 'down from ') + fmt(prev)) + (before ? (d === 0 ? '' : ', ') + before : d === 0 ? 'before' : '');
+    return h('div', { class: 'delta ' + (d > 0 ? 'up' : d < 0 ? 'down' : 'flat') }, text);
   }
-  function windowCard(o, key, title, prevText, prevLabel) {
-    var w = o.windows[key], p = o.windows[key + '_prev'];
-    // a window that starts before opens were collected is not compared: the earlier one would look too small
-    var comparable = p && !p.partial;
-    var diff = comparable ? w.active - p.active : null;
-    return h('div', { class: 'qcard' },
-      h('div', { class: 'q' }, title),
-      h('div', { class: 'value' }, fmt(w.active)),
-      h('div', { class: 'sub' }, fmt(w.recorded) + ' recorded · ' + fmt(w.active - w.recorded) + ' only looked'),
-      comparable ? h('div', { class: 'delta ' + (key === 'dau' ? 'flat' : diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat') }, key === 'dau' ? fmt(p.active) + ' ' + prevText : (diff > 0 ? '+' : '') + fmt(diff) + ' ' + prevText)
-        : h('div', { class: 'delta flat' }, w.partial ? (o.events_since ? 'Opens counted since ' + day(o.events_since) : 'Opens not counted yet') : 'No complete ' + prevLabel + ' before it yet'));
+  function countLink(n, onclick, label) { return h('button', { class: 'linkish count', type: 'button', onclick: onclick, 'aria-label': label ? label + ': ' + fmt(n) + '. Show them' : null }, fmt(n)); }
+  function peopleLink(n, who, label, plan, sort) { return n ? countLink(n, function () { openUsers(who, plan, sort); }, label) : fmt(n); }
+  function heading(text, help) { var i = help ? infoButton(help) : null; return [h('div', { class: 'h3row' }, h('h3', null, text), i && i.button), i && i.text]; }
+  function panel() { return h('div', { class: 'panel gap' }, Array.prototype.slice.call(arguments)); }
+  function select(label, options, value, pick) {
+    var opt = function (o) { return h('option', { value: o[0], selected: o[0] === value }, o[1]); };
+    return h('label', { class: 'f' }, label, h('select', { onchange: function (e) { pick(e.target.value); } }, options.map(function (o) { return Array.isArray(o[1]) ? h('optgroup', { label: o[0] }, o[1].map(opt)) : opt(o); })));
   }
-  function renderHome(o) {
-    var T = o.totals, D = o.day, pts = o.series || [];
-    var act = infoButton(DEFS.active + ' ' + DEFS.windows), feedInfo = infoButton(DEFS.feed), totalInfo = infoButton(DEFS.totals);
-    var small = function (label, value, sub) { return h('div', { class: 'tile' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, fmt(value)), sub ? h('div', { class: 'sub' }, sub) : null); };
-    build(clear(homeBox), null, [
-      h('div', { class: 'sechead' }, h('h2', null, 'Overview'), h('span', { class: 'stamp' }, 'as of ' + when(o.data_as_of))),
-      h('div', { class: 'h3row' }, h('h3', null, 'People active'), act.button), act.text,
-      h('div', { class: 'cards three' },
-        windowCard(o, 'dau', 'Today so far', 'yesterday, all day', 'day'),
-        windowCard(o, 'wau', 'Last 7 days', 'vs the 7 days before', '7 days'),
-        windowCard(o, 'mau', 'Last 30 days', 'vs the 30 days before', '30 days')),
-      h('div', { class: 'panel gap' }, trendChart({ kind: 'column', title: 'Active each day', labels: pts.map(function (p) { return day(p.day); }), partial: pts.length - 1, na: 'App opens are not counted here yet.',
-        series: [{ label: 'People active', values: pts.map(function (p) { return p.active; }) }, { label: '7-day average', line: true, values: pts.map(function (p, i) { return i === pts.length - 1 ? null : p.avg7; }) }] }), h('div', { class: 'muted small' }, DEFS.average)),
-      h('div', { class: 'h3row' }, h('h3', null, 'Today')),
-      h('div', { class: 'tiles four' }, small('New accounts', D.accounts), small('Active', D.active, fmt(D.recorded_by) + ' recorded'), small('Matchups recorded', D.matchups), small('Purchases', D.purchases)),
-      h('div', { class: 'panel gap' }, h('div', { class: 'h3row' }, h('h3', null, 'Recent activity'), feedInfo.button), feedInfo.text, feedList(o.feed)),
-      h('div', { class: 'panel gap' }, h('div', { class: 'h3row' }, h('h3', null, 'Lifetime totals'), totalInfo.button), totalInfo.text,
-        h('div', { class: 'kv' },
-          h('span', null, 'Accounts ', h('b', null, fmt(T.accounts))), h('span', null, 'Guests ', h('b', null, fmt(T.guests)), T.guests_claimed ? ' (+' + fmt(T.guests_claimed) + ' claimed)' : null),
-          h('span', null, 'Matchups ', h('b', null, fmt(T.matchups)), T.matchups_imported ? ' (' + fmt(T.matchups_imported) + ' from the old app)' : null),
-          h('span', null, 'Paying ', h('b', null, fmt(T.paying))), h('span', null, 'Complimentary Pro ', h('b', null, fmt(T.complimentary))), h('span', null, 'Friendships ', h('b', null, fmt(T.friendships)))))]);
+  /** A table whose headings sort it. cols: [{key, label, cell(row), num, wrap, first}]. */
+  function sortable(cols, rows, sort, desc, pick) {
+    return h('div', { class: 'scroll' }, h('table', { class: 'sortable' },
+      h('thead', null, h('tr', null, cols.map(function (c) {
+        var on = c.key && c.key === sort;
+        return h('th', { class: c.num ? 'num' : null, scope: 'col', 'aria-sort': on ? (desc ? 'descending' : 'ascending') : null },
+          c.key ? h('button', { type: 'button', class: 'sort', onclick: function () { pick(c.key); } }, c.label, h('span', { 'aria-hidden': 'true' }, on ? (desc ? ' ↓' : ' ↑') : '')) : c.label);
+      }))),
+      h('tbody', null, rows.map(function (r) { return h('tr', null, cols.map(function (c) { return h('td', { class: c.num ? 'num' : c.wrap ? 'wrap' : null }, c.cell(r)); })); }))));
   }
 
+  // ---- Overview ----------------------------------------------------------------------------------------------------------------
+  var ADOPTION = { activated: ['Activated', 'recorded a matchup'], engaged: ['Engaged', 'did something, recorded nothing'], registered: ['Registered only', 'no product action yet'] };
+  /** What the one chart can show. during: it happened in each day or week (bars). window: people in the days up to each point (lines).
+   *  total: everything up to each point (a line). */
+  var METRICS = {
+    matchups: ['Matchups recorded', 'during'], sessions: ['Sessions', 'during'], recorders: ['People who recorded', 'during'], active: ['Active people', 'during'], accounts: ['New accounts', 'during'], activated: ['Newly activated', 'during'], guests: ['Guests added', 'during'], friends: ['Friendships made', 'during'],
+    dau: ['DAU', 'window'], windows: ['WAU and MAU', 'window'],
+    rate: ['Activation rate', 'total'], accounts_total: ['Registered accounts', 'total'], activated_total: ['Activated accounts', 'total'], matchups_total: ['Matchups', 'total'], guests_total: ['Guests', 'total'], friends_total: ['Friendships', 'total']
+  };
+  function metricChart(o) {
+    var pts = o.series.points, week = o.series.bucket === 'week', m = METRICS[state.metric], kind = m[1];
+    var line = function (label, f) { return { label: label, values: pts.map(f) }; };
+    var of = function (key) { return function (p) { return p[key]; }; };
+    var series = state.metric === 'windows' ? [line('Active in the 7 days before (WAU)', of('wau')), line('Active in the 30 days before (MAU)', of('mau'))]
+      : state.metric === 'rate' ? [line('Activated, of all registered', function (p) { return p.accounts_total ? Math.round(p.activated_total / p.accounts_total * 1000) / 10 : null; })]
+      : [line(state.metric === 'dau' ? 'Active that day (DAU)' : m[0] + (kind === 'total' ? ', in all' : week ? ' each week' : ' each day'), of(state.metric))];
+    return h('div', null,
+      trendChart({ kind: kind === 'during' ? 'column' : 'line', labels: pts.map(function (p) { return seriesLabel(p, o.series.bucket); }), partial: kind === 'during' ? partialIndex(pts) : -1, series: series, fmt: state.metric === 'rate' ? function (v) { return v + '%'; } : fmt }),
+      h('p', { class: 'muted small' }, kind === 'during' ? 'Bars: what happened in each ' + (week ? 'week, Sunday to Saturday' : 'day') + '. A paler bar is still running.' : kind === 'window' ? 'Lines: different people who did something in the days up to each point.' : 'Line: the total up to each point, not what happened in it.'));
+  }
+  function chartPanel(o) {
+    var box = h('div', null, metricChart(o));
+    var group = function (title, kind) { return [title, Object.keys(METRICS).filter(function (k) { return METRICS[k][1] === kind; }).map(function (k) { return [k, METRICS[k][0]]; })]; };
+    return panel(h('div', { class: 'pick' }, select('Show', [group('Happened in the period', 'during'), group('Active people', 'window'), group('Totals so far', 'total')], state.metric, function (v) { state.metric = v; box.replaceChildren(metricChart(o)); })), box);
+  }
+  function kpi(label, value, extra, sub, help) {
+    var i = help ? infoButton(help) : null;
+    return h('div', { class: 'qcard' }, h('div', { class: 'label' }, h('span', null, label), i && i.button), h('div', { class: 'value' }, value), extra, sub ? h('div', { class: 'sub' }, sub) : null, i && i.text);
+  }
+  function renderOverview(o) {
+    var C = o.current, P = o.previous, S = o.standing, days = o.range.days;
+    var span = o.range.key === 'all' ? 'Since the beginning' : 'In these ' + days + ' days';
+    var was = function (f) { return P ? f(P) : undefined; };
+    var A = C.adoption, rate = A.activated / Math.max(1, C.accounts_total), rateWas = P && P.accounts_total ? P.adoption.activated / P.accounts_total : null;
+    var points = rateWas === null ? null : Math.round((rate - rateWas) * 1000) / 10;
+    var win = function (key, label, text) { return kpi(label, fmt(C.windows[key]), key === 'dau' ? null : change(C.windows[key], was(function (p) { return p.windows[key]; }), days + ' days earlier'), text, key === 'dau' ? DEFS.active_people : null); };
+    var t = function (label, key, help) { return h('div', { class: 'tile' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, fmt(C[key])), change(C[key], was(function (p) { return p[key]; }))); };
+    var health = healthStatus(o.health), trouble = / bad/.test(' ' + health.className);
+    var B = S.buyers, total = S.registered;
+    var grown = function (key) { if (!P) return ''; var d = A[key] - P.adoption[key]; return (d > 0 ? '+' : d < 0 ? '−' : '') + fmt(Math.abs(d)) + ' in ' + days + ' days'; };
+    build(clear(content), null, [
+      trouble ? health : null,
+      h('div', { class: 'cards lead' },
+        kpi('Activation rate', pct(A.activated, C.accounts_total), points === null ? null : h('div', { class: 'delta ' + (points > 0 ? 'up' : points < 0 ? 'down' : 'flat') }, points === 0 ? 'same as ' + days + ' days earlier' : (points > 0 ? '▲ ' : '▼ ') + Math.abs(points) + ' points in ' + days + ' days'),
+          fmt(A.activated) + ' of ' + fmt(C.accounts_total) + ' accounts recorded a matchup' + (o.range.key === 'all' ? '' : ' · new accounts: ' + fmt(C.accounts_activated) + ' of ' + fmt(C.accounts)), DEFS.activation_rate + ' ' + DEFS.adoption),
+        win('dau', 'DAU', 'active today so far'), win('wau', 'WAU', 'active in the last 7 days'), win('mau', 'MAU', 'active in the last 30 days')),
+      h('section', { class: 'period', 'aria-label': span }, heading(span, DEFS.period + ' ' + DEFS.sessions),
+        h('div', { class: 'tiles' }, t('New accounts', 'accounts'), t('Newly activated', 'activated'), t('Matchups', 'matchups'), t('Sessions', 'sessions'), t('People who recorded', 'recorders'), t('Guests added', 'guests'), t('Friendships', 'friends')),
+        h('p', { class: 'muted small' }, C.opened === null
+          ? 'App opens (for information, never part of DAU, WAU or MAU): not measured for this whole period' + (C.events_since ? ', only since ' + day(C.events_since, true) : '') + '.'
+          : 'Opened the app: ' + plural(C.opened, 'person', 'people') + (C.events_since ? ', counted since ' + day(C.events_since, true) + ' and only on 2.1.0 or later' : '') + '. For information, never part of DAU, WAU or MAU.')),
+      h('section', { class: 'totals', 'aria-label': 'In all' }, heading('In all, up to now'),
+        h('div', { class: 'kv' }, [['Registered users', peopleLink(total, 'all', 'Registered users')], ['Matchups', fmt(C.matchups_total)], ['Guests', fmt(C.guests_total)], ['Friendships', fmt(C.friends_total)],
+          ['Paying customers', peopleLink(S.plans.paid, 'all', 'Paying customers', 'paid')], ['Complimentary Pro', peopleLink(S.plans.complimentary, 'all', 'Complimentary Pro', 'complimentary')], ['Verified revenue', h('button', { class: 'linkish count', type: 'button', onclick: function () { go('revenue'); } }, usd(S.revenue_usd))]].map(function (x) { return h('span', null, x[0] + ' ', h('b', null, x[1])); }))),
+      chartPanel(o),
+      h('div', { class: 'two' },
+        panel(heading('Where the ' + fmt(total) + ' registered users stand', DEFS.adoption),
+          S.adoption.map(function (a) {
+            return h('div', { class: 'step' }, h('div', null, h('b', null, ADOPTION[a.key][0]), h('div', { class: 'muted small' }, ADOPTION[a.key][1])), h('div', { class: 'track' }, h('span', { class: 'fill', style: 'width:' + (total ? a.n / total * 100 : 0) + '%' })),
+              h('div', { class: 'num' }, peopleLink(a.n, a.key, ADOPTION[a.key][0]), ' (' + pct(a.n, total, 0) + ')', h('div', { class: 'muted small' }, grown(a.key))));
+          }),
+          h('p', { class: 'muted small' }, 'The three add up to everybody. ' + fmt(S.played_only) + ' people have only been in matchups that others recorded.')),
+        panel(heading('Who is active, and who might buy', DEFS.super + ' ' + DEFS.buyers + ' ' + DEFS.paying),
+          table(['Group', 'People', 'Active in 30 days'], [
+            ['Activated accounts', peopleLink(A.activated, 'activated', 'Activated'), fmt(S.adoption[0].recent)],
+            ['Super users (played in 10+)', peopleLink(S.super.n, 'super', 'Super users', null, 'played'), fmt(S.super.recent)],
+            ['Potential buyers', peopleLink(B.total, 'buyers', 'Potential buyers', null, 'limit'), peopleLink(B.recent, 'buyers_recent', 'Potential buyers active in 30 days', null, 'limit')],
+            ['Paying customers', peopleLink(S.plans.paid, 'all', 'Paying customers', 'paid'), '']], { num: [1, 2], wrap: [0] }),
+          buyersTable(B))),
+      panel(heading('The last weeks', DEFS.weekly),
+        table(['Week of', 'Active', 'Came back', 'Recorded', 'Matchups', 'Sessions', 'New accounts', 'Activated', 'Guests', 'Friendships'], o.weeks.points.slice().reverse().map(function (w) {
+          return [day(w.start) + (w.partial ? ' (so far)' : ''), fmt(w.active), fmt(w.returning), fmt(w.recorders), fmt(w.matchups), fmt(w.sessions), fmt(w.accounts), fmt(w.activated), fmt(w.guests), fmt(w.friends)];
+        }), { num: [1, 2, 3, 4, 5, 6, 7, 8, 9] })),
+      section('months', 'Adoption by the month people joined', plural(S.months.length, 'month'), [sub3('Accounts by month', DEFS.months),
+        table(['Joined', 'Accounts', 'Activated', 'Engaged', 'Super users'], S.months.map(function (m) { return [monthName(m.month), fmt(m.n), fmt(m.activated) + ' (' + pct(m.activated, m.n, 0) + ')', fmt(m.engaged), fmt(m.super)]; }), { num: [1, 2, 3, 4] })]),
+      panel(heading('Recent activity', DEFS.feed), feedList(o.feed)),
+      trouble ? null : health,
+      h('footer', { class: 'page' }, 'Not counted anywhere here: ' + plural(S.left_out.accounts, 'account') + ' of yours or for tests, and the ' + plural(S.left_out.matchups, 'matchup') + ' they recorded. Deleting an account or a matchup also takes it out of the past.')]);
+  }
+  function monthName(d) { return MONTHS[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(0, 4); }
+  function buyersTable(B) {
+    return table(['Free accounts near a limit', 'Approaching (8–9)', 'Reached (10+)'], [
+      ['Matchups in one sport', peopleLink(B.history_near, 'history_near', 'Approaching the matchup limit', null, 'limit'), peopleLink(B.history_at, 'history_at', 'Reached the matchup limit', null, 'limit')],
+      ['Active guests', peopleLink(B.guests_near, 'guests_near', 'Approaching the guest limit', null, 'limit'), peopleLink(B.guests_at, 'guests_at', 'Reached the guest limit', null, 'limit')]], { num: [1, 2], wrap: [0] });
+  }
+
+  // ---- Users --------------------------------------------------------------------------------------------------------------------
+  function freshUsers() { return { search: '', who: 'all', plan: 'any', sort: 'last_active', desc: true, page: 0, more: state.users.more }; }
+  var WHO = [['Everybody', [['all', 'Everybody'], ['new', 'Joined in the last 30 days'], ['active', 'Active in the last 30 days']]],
+    ['Adoption', [['activated', 'Activated'], ['engaged', 'Engaged'], ['registered', 'Registered only'], ['super', 'Super users']]],
+    ['Potential buyers', [['buyers', 'All potential buyers'], ['buyers_recent', '… active in the last 30 days'], ['history_near', 'Matchups: approaching (8–9)'], ['history_at', 'Matchups: reached (10+)'], ['guests_near', 'Guests: approaching (8–9)'], ['guests_at', 'Guests: reached (10)'], ['offer', 'Saw the offer or was stopped, 30 days'], ['free_recent', 'Free, activated, active in 30 days']]]];
+  var PLAN_NAMES = { free: 'Free', complimentary: 'Complimentary', paid: 'Paying' };
+  /** Every limit this person is near, with the exact count; otherwise the closest they are to each. */
+  function limitText(r, o) {
+    if (r.plan !== 'free') return h('span', { class: 'muted' }, 'No limits');
+    var near = (r.limit_sports || []).map(function (s) { return fmt(s.n) + ' of ' + o.window + ' in ' + s.sport; });
+    if (r.guest_state) near.push(fmt(r.guests) + ' of ' + o.guest_limit + ' guests');
+    if (near.length) return h('div', null, near.map(function (t) { return h('div', null, t); }));
+    return h('span', { class: 'muted' }, [r.history_games ? fmt(r.history_games) + ' of ' + o.window + ' in ' + r.history_sport : null, r.guests ? fmt(r.guests) + ' of ' + o.guest_limit + ' guests' : null].filter(Boolean).join(' · ') || '—');
+  }
+  function userColumns(o) {
+    var num = function (key, label, extra) { return { key: key, label: label, num: true, more: extra, cell: function (r) { return fmt(r[key]); } }; };
+    var limit = { key: 'limit', label: 'Use of the free limits', wrap: true, cell: function (r) { return limitText(r, o); } };
+    var near = /^(buyers|history|guests|offer)/.test(state.users.who);
+    return [{ key: 'name', label: 'Person', cell: function (r) { return h('div', { class: 'person-cell' }, personButton(r.id, r.username), r.name && r.name !== r.username ? h('div', { class: 'muted small' }, r.name) : null); } },
+      near ? limit : null,
+      { key: 'adoption', label: 'Adoption', cell: function (r) { return h('span', null, ADOPTION[r.adoption][0], r.super_user ? h('span', { class: 'chip' }, 'Super') : null); } },
+      { key: 'last_active', label: 'Last active', cell: function (r) { return r.last_active ? day(r.last_active, r.last_active.slice(0, 4) !== o.today.slice(0, 4)) : '—'; } },
+      num('recorded', 'Matchups'), num('recorded_30', 'Last 30 days'), num('recorded_7', 'Last 7', true),
+      { label: 'Plan', cell: function (r) { return PLAN_NAMES[r.plan]; } },
+      near ? null : limit,
+      { key: 'joined', label: 'Joined', more: true, cell: function (r) { return day(r.joined_at, true); } },
+      num('active_days', 'Active days', true), num('played', 'Played in', true), num('friends', 'Friends', true), num('guests', 'Guests', true),
+      { key: 'sports', label: 'Sports recorded', more: true, wrap: true, cell: function (r) { return r.sport_names || '—'; } }
+    ].filter(function (c) { return c && (!c.more || state.users.more); });
+  }
+  function renderUsers() {
+    var U = state.users, list = h('div', { id: 'users-list' }), timer = null;
+    refreshBtn.disabled = false;
+    var again = function () { U.page = 0; loadUsers(list); };
+    var search = h('input', { type: 'search', value: U.search, placeholder: 'Name, username or email', autocomplete: 'off', spellcheck: 'false', oninput: function (e) { U.search = e.target.value; clearTimeout(timer); timer = setTimeout(again, 300); } });
+    build(clear(content), null, [
+      h('div', { class: 'filters' }, h('label', { class: 'f' }, 'Search', search), select('Who', WHO, U.who, function (v) { U.who = v; again(); }),
+        select('Plan', [['any', 'Any plan'], ['free', 'Free'], ['complimentary', 'Complimentary'], ['paid', 'Paying']], U.plan, function (v) { U.plan = v; again(); }),
+        h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: U.more, onchange: function (e) { U.more = e.target.checked; loadUsers(list); } }), 'All columns')),
+      list]);
+    return loadUsers(list);
+  }
+  function loadUsers(list) {
+    var U = state.users, mine = ++asked;
+    if (!list.firstChild) list.replaceChildren(h('p', { class: 'spin' }, 'Loading…'));
+    list.setAttribute('aria-busy', 'true');
+    return api('users', { search: U.search, who: U.who, plan: U.plan, sort: U.sort, desc: U.desc, page: U.page }).then(function (o) {
+      if (mine !== asked) return;
+      list.removeAttribute('aria-busy');
+      var first = o.offset + 1, last = o.offset + o.rows.length, help = infoButton(DEFS.adoption + ' ' + DEFS.buyers + ' ' + DEFS.plans + ' Matchups are those the person recorded; "Played in" counts every matchup they were in. Last active: the last day with a product action.');
+      var turn = function (by) { return function () { U.page += by; loadUsers(list).then(function () { content.scrollIntoView({ block: 'start' }); }); }; };
+      build(clear(list), null, [
+        h('div', { class: 'cmp' }, h('span', null, o.total ? fmt(first) + '–' + fmt(last) + ' of ' + plural(o.total, 'person', 'people') : 'Nobody matches this.'), help.button, help.text),
+        o.rows.length ? h('div', { class: 'panel people' }, sortable(userColumns(o), o.rows, U.sort, U.desc, function (key) { U.desc = U.sort === key ? !U.desc : key !== 'name'; U.sort = key; U.page = 0; loadUsers(list); })) : null,
+        o.total > o.rows.length ? h('div', { class: 'actions pages' }, h('button', { class: 'btn small', type: 'button', disabled: o.offset === 0, onclick: turn(-1) }, 'Previous'), h('button', { class: 'btn small', type: 'button', disabled: last >= o.total, onclick: turn(1) }, 'Next')) : null]);
+    }).catch(function (e) {
+      if (mine !== asked || e.message === 'session ended') return;
+      list.removeAttribute('aria-busy');
+      list.replaceChildren(h('div', { class: 'note' }, 'Could not load the people: ' + (e.message || 'unknown error') + '. '), h('button', { class: 'btn', type: 'button', onclick: function () { loadUsers(list); } }, 'Try again'));
+    });
+  }
+
+  // ---- Sports -------------------------------------------------------------------------------------------------------------------
+  var USE = { people: 'People who recorded', sessions: 'Sessions', matchups: 'Matchups' };
+  function renderSports(o) {
+    var live = o.sports.filter(function (s) { return s.matchups_total; }), wished = o.sports.filter(function (s) { return s.interested; }).sort(function (a, b) { return b.interested - a.interested; });
+    if (!live.some(function (s) { return s.key === state.sport; })) state.sport = live.length ? live[0].key : null;
+    var all = o.range.key === 'all', tableBox = h('div'), chartBox = h('div'), idle = all ? [] : live.filter(function (s) { return !s.people && !s.matchups && !s.prev.matchups; }), showIdle = false;
+    var chart = function () {
+      var s = live.filter(function (x) { return x.key === state.sport; })[0];
+      if (!s) { chartBox.replaceChildren(emptyNote('No matchup yet.')); return; }
+      chartBox.replaceChildren(h('div', { class: 'pick' }, select('Sport', live.map(function (x) { return [x.key, x.name]; }), state.sport, function (v) { state.sport = v; chart(); }), select('Show', Object.keys(USE).map(function (k) { return [k, USE[k]]; }), state.sportMetric, function (v) { state.sportMetric = v; chart(); })),
+        trendChart({ labels: o.points.map(function (p) { return seriesLabel(p, o.range.bucket); }), partial: partialIndex(o.points), series: [{ label: s.name + ', ' + USE[state.sportMetric].toLowerCase() + ' each ' + o.range.bucket, values: o.points.map(function (p) { return p.by[s.key] ? p.by[s.key][state.sportMetric] : 0; }) }] }));
+    };
+    var draw = function () {
+      var k = state.sportSort, get = function (s) { return k === 'change' ? s.people - (s.prev ? s.prev.people : 0) : k === 'last_day' ? (s.last_day || '') : s[k]; };
+      var rows = live.filter(function (s) { return showIdle || idle.indexOf(s) < 0; }).sort(function (a, b) { var x = get(a), y = get(b); return x < y ? 1 : x > y ? -1 : b.people_total - a.people_total; });
+      tableBox.replaceChildren(sortable([
+        { label: 'Sport', cell: function (s) { return h('span', null, h('button', { class: 'linkish who', type: 'button', onclick: function () { state.sport = s.key; chart(); chartBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, s.name), s.custom ? h('span', { class: 'chip' }, 'Custom') : null); } },
+        { key: 'people', label: 'People', num: true, cell: function (s) { return fmt(s.people); } }, all ? null : { key: 'change', label: 'vs before', num: true, cell: function (s) { var d = s.people - s.prev.people; return h('span', { class: 'delta ' + (d > 0 ? 'up' : d < 0 ? 'down' : 'flat') }, (d > 0 ? '+' : d < 0 ? '−' : '') + fmt(Math.abs(d))); } },
+        all ? null : { key: 'new_people', label: 'First time', num: true, cell: function (s) { return fmt(s.new_people); } },
+        { key: 'sessions', label: 'Sessions', num: true, cell: function (s) { return fmt(s.sessions); } }, { key: 'matchups', label: 'Matchups', num: true, cell: function (s) { return fmt(s.matchups); } },
+        all ? null : { key: 'people_total', label: 'People ever', num: true, cell: function (s) { return fmt(s.people_total); } }, all ? null : { key: 'matchups_total', label: 'Matchups ever', num: true, cell: function (s) { return fmt(s.matchups_total); } },
+        { key: 'players_total', label: 'Played in it', num: true, cell: function (s) { return fmt(s.players_total); } }, { key: 'last_day', label: 'Last recorded', cell: function (s) { return day(s.last_day, true); } }].filter(Boolean), rows, k, true, function (key) { state.sportSort = key; draw(); }),
+        idle.length ? h('button', { class: 'btn small', type: 'button', onclick: function () { showIdle = !showIdle; draw(); } }, showIdle ? 'Only sports in use' : 'Show ' + fmt(idle.length) + ' more, not recorded in this period or the one before') : '');
+    };
+    chart(); draw();
+    var custom = o.custom.filter(function (c) { return c.matchups; });
+    build(clear(content), null, [
+      panel(heading(all ? 'Every sport, since the beginning' : 'Sports in these ' + o.range.days + ' days', DEFS.sport_people + ' ' + DEFS.sessions), live.length ? tableBox : emptyNote('No matchup yet.')),
+      panel(heading('Over time'), chartBox),
+      section('interest', 'What people said they play, and what they played', fmt(o.answered) + ' people answered', [sub3('Interest and use', DEFS.interests),
+        table(['Sport', 'Said they play it', 'Of them, played it here'], wished.map(function (s) { return [s.name, fmt(s.interested), fmt(s.interested_did) + ' (' + pct(s.interested_did, s.interested, 0) + ')']; }), { num: [1, 2] })]),
+      section('custom', 'Custom sports', plural(o.custom.length, 'sport') + ' made · ' + fmt(custom.length) + ' used', [
+        custom.length ? table(['Name', 'Made by', 'Matchups', 'Recorded by', 'Played by'], custom.map(function (c) { return [h('span', null, c.name, c.counted_as ? h('div', { class: 'muted small' }, 'counted as ' + c.counted_as) : null), c.owner ? personButton(c.owner, c.username) : '—', fmt(c.matchups), fmt(c.people), fmt(c.players)]; }), { num: [2, 3, 4], wrap: [0] }) : emptyNote('None has a matchup yet.'),
+        o.custom.length > custom.length ? h('p', { class: 'muted small' }, 'Made and never used: ' + o.custom.filter(function (c) { return !c.matchups; }).map(function (c) { return c.name; }).join(', ') + '.') : null])]);
+  }
+
+  // ---- Revenue ------------------------------------------------------------------------------------------------------------------
+  var STORES = { APP_STORE: 'App Store', PLAY_STORE: 'Google Play', STRIPE: 'Web', RC_BILLING: 'Web' };
+  function renderRevenue(o) {
+    var M = o.money, all = o.range.key === 'all', B = M.buyers;
+    build(clear(content), null, [
+      h('div', { class: 'cards' },
+        kpi('Verified revenue, in all', usd(M.net_usd_total), null, 'since ' + day(M.since, true) + ', refunds taken off', DEFS.revenue),
+        all ? null : kpi('In these ' + o.range.days + ' days', usd(M.net_usd), null, plural(M.charges, 'charge')),
+        kpi('Paying customers', peopleLink(M.plans.paid.n, 'all', 'Paying customers', 'paid'), null, plural(M.buyers_total, 'person', 'people') + ' ever charged', DEFS.paying),
+        kpi('Potential buyers', peopleLink(B.total, 'buyers', 'Potential buyers', null, 'limit'), null, fmt(B.recent) + ' active in the last 30 days', DEFS.buyers)),
+      h('p', { class: 'muted small' }, 'Before that, the old app made ' + plural(M.earlier.charges, 'sale') + ' (' + usd(M.earlier.usd) + ', ' + M.earlier.months + ') that RevenueCat still shows. They are not in these numbers.'),
+      h('div', { class: 'two' },
+        panel(heading('Who has what', DEFS.plans), table(['Plan', 'People', 'Activated', 'Active in 30 days'], ['free', 'complimentary', 'paid'].map(function (k) { var p = M.plans[k]; return [PLAN_NAMES[k], peopleLink(p.n, 'all', PLAN_NAMES[k], k), fmt(p.activated), fmt(p.recent)]; }), { num: [1, 2, 3] })),
+        panel(heading('Who might buy', DEFS.buyers), buyersTable(B), table(['Also worth a look', 'People'], [
+          ['Potential buyers active in the last 30 days', peopleLink(B.recent, 'buyers_recent', 'Potential buyers active in 30 days', null, 'limit')],
+          ['Saw the Pro offer or was stopped at 10 guests, last 30 days' + (o.pro.events_since ? ' (counted since ' + day(o.pro.events_since) + ')' : ''), peopleLink(B.offer_30, 'offer', 'Saw the offer')],
+          ['Free, activated and active in the last 30 days', peopleLink(M.free_activated_recent, 'free_recent', 'Free, activated and active', null, 'limit')]], { num: [1], wrap: [0] }))),
+      panel(heading('Transactions'), M.transactions.length ? table(['When', 'Who', 'Amount', 'Store'], M.transactions.map(function (x) {
+        return [when(x.at), x.mine ? 'Your own account, not counted' : x.who ? personButton(x.who, x.username) : 'Unknown account', (x.kind === 'refund' ? 'Refund ' : '') + (x.usd === null ? '—' : usd(x.usd)), STORES[x.store] || 'Not named'];
+      }), { num: [2], wrap: [1] }) : emptyNote('No production purchase yet.')),
+      proSection(o, o.pro, null, o.purchases)]);
+  }
+
+  // ---- activity and one person ------------------------------------------------------------------------------------------------
   function ago(iso) {
     var m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
     return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : m < 10080 ? plural(Math.round(m / 1440), 'day') + ' ago' : when(iso);
@@ -600,7 +767,10 @@
   var REGION = null;
   try { REGION = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) { /* the code is shown instead */ }
   function countryName(code) { try { return (REGION && REGION.of(code)) || code; } catch (e) { return code; } }
-  var PLANS = { paid: 'Pro, paid', complimentary: 'Pro, complimentary', promo: 'Pro, promo code', free: 'Free', 'test purchase': 'Pro, test purchase' };
+  var AVATARS = API.replace('/functions/v1/owner-analytics', '/storage/v1/object/public/avatars/');
+  var OFFERS = { paywall_shown: 'Saw the Pro offer', guest_limit_hit: 'Stopped at the guest limit', purchase: 'Purchase attempt', restore: 'Restore attempt' };
+  var SURFACES = { guest_limit: 'at the guest limit', guest_slots: 'from the guest list', history: 'in the history', profile: 'on the profile',
+    started: ': started', cancelled: ': cancelled', failed: ': failed', unconfirmed: ': not confirmed at once', restored: ': Pro back', none: ': nothing found' };
   function openPerson(id, username) {
     var old = document.getElementById('person');
     if (old) old.remove();
@@ -611,24 +781,32 @@
     box.addEventListener('click', function (e) { if (e.target === box) box.close(); });
     document.body.append(box);
     box.showModal();
-    api('person', { id: id }).then(function (p) {
-      body.replaceChildren(
-        p.name && p.name !== p.username ? h('p', { class: 'muted' }, p.name) : '',
-        table(['', ''], [
-          ['Plan', PLANS[p.plan] || p.plan],
-          ['Joined', day(p.joined.slice(0, 10), true) + (p.is_new ? '' : ' (old app)')],
-          ['Last active', p.last_active ? day(p.last_active, true) : 'Not since opens are counted'],
-          ['Active days, last 30', fmt(p.active_days_30)],
-          ['Matchups recorded', fmt(p.recorded) + (p.first_recorded ? ', first ' + day(p.first_recorded.slice(0, 10), true) : '')],
-          ['Played in', p.sports.length ? p.sports.map(function (s) { return s.name + ' ' + fmt(s.games); }).join(' · ') : 'Nothing yet'],
-          ['Guests', fmt(p.guests) + (p.plan === 'free' ? ' of ' + fmt(p.guest_limit) + ' free' : '')],
-          ['Friends', fmt(p.friends)],
-          ['Heard about it from', p.source],
-          ['Country', p.country ? countryName(p.country.code) + (p.country.basis === 'store' ? ' (where they bought Pro)' : ' (phone setting, approximate)') : 'Unknown'],
-        ], { wrap: [1] }),
-        h('h3', { class: 'gap' }, 'Latest activity'),
-        p.feed.length ? h('ul', { class: 'feed' }, p.feed.map(function (i) { return feedRow(i, p.id); })) : emptyNote('Nothing with a time yet.'));
-    }).catch(function (e) { if (e.message === 'session ended') { box.close(); return; } body.replaceChildren(h('p', { class: 'note' }, e.message || 'Could not load this person.')); });
+    api('person', { id: id }).then(function (p) { build(clear(body), null, personBody(p)); })
+      .catch(function (e) { if (e.message === 'session ended') { box.close(); return; } body.replaceChildren(h('p', { class: 'note' }, e.message || 'Could not load this person.')); });
+  }
+  function personBody(p) {
+    var ask = function (v) { return v || h('span', { class: 'muted' }, 'Not given'); };
+    var picture = p.avatar_path && !/^https?:/.test(p.avatar_path) ? h('img', { class: 'avatar', src: AVATARS + p.avatar_path.replace(/^\/?(avatars\/)?/, '').split('/').map(encodeURIComponent).join('/'), alt: '', width: 56, height: 56, onerror: function (e) { e.target.remove(); } }) : null;
+    var list = function (names) { return names.length ? names.join(', ') : null; };
+    var rows = function (r) { return table(['', ''], r.filter(Boolean), { wrap: [1] }); };
+    return [
+      h('div', { class: 'id' }, picture, h('div', null, h('b', null, p.name || p.username), h('div', { class: 'muted small' }, p.email + (p.verified ? '' : ' (not verified)')),
+        h('div', null, h('span', { class: 'chip' }, ADOPTION[p.adoption][0]), p.super_user ? h('span', { class: 'chip' }, 'Super user') : null, h('span', { class: 'chip' }, PLAN_NAMES[p.plan])))),
+      h('h3', null, 'What they did'),
+      rows([['Joined', day(p.joined_at, true) + (p.old_app ? ' (old app)' : '')], ['Last active', p.last_active ? day(p.last_active, true) : 'Never did anything'],
+        ['Matchups recorded', fmt(p.recorded) + (p.recorded ? ' (' + fmt(p.recorded_30) + ' in 30 days, ' + fmt(p.recorded_7) + ' in 7)' : '')], ['Matchups played in', fmt(p.played)], ['Active days', fmt(p.active_days)], ['Friends', fmt(p.friends)], ['Guests', fmt(p.guests)],
+        ['Custom sports', list(p.custom_sports) || 'None'], ['Leagues and groups', list(p.groups.map(function (g) { return g.name + (g.mine ? ' (made it)' : ''); })) || 'None'],
+        ['Last opened the app', p.opened_day ? day(p.opened_day, true) : 'Not seen' + (p.events_since ? ' since ' + day(p.events_since, true) + ' (needs a current app)' : '')]]),
+      p.by_sport.length ? table(['Sport', 'Recorded', 'Played in', 'Days', 'Last played'], p.by_sport.map(function (s) { return [s.name, fmt(s.recorded), fmt(s.played), fmt(s.sessions), day(s.last_day, true)]; }), { num: [1, 2, 3] }) : null,
+      p.months.some(function (m) { return m.days; }) ? trendChart({ title: 'By month', labels: p.months.map(function (m) { return monthName(m.month); }), partial: p.months.length - 1, series: [{ label: 'Matchups recorded', values: p.months.map(function (m) { return m.recorded; }) }, { label: 'Active days', values: p.months.map(function (m) { return m.days; }) }] }) : null,
+      p.recent.length ? [h('h3', null, 'Latest matchups'), table(['Played', 'Sport', 'Players', 'Recorded by'], p.recent.map(function (m) { return [day(m.played_day, true), m.sport, fmt(m.players), m.own ? 'them' : 'someone else']; }), { num: [2] })] : null,
+      h('h3', null, 'What they told us'),
+      rows([['Sports they said they play', ask(list(p.interests))], ['Age', ask(p.age)], ['Gender', ask(p.gender)], ['Country', p.country ? countryName(p.country.code) + (p.country.basis === 'store' ? ' (where they bought Pro)' : ' (phone setting, approximate)') : 'Unknown'], ['Heard about it from', ask(p.source)]]),
+      h('h3', null, 'Plan and limits'),
+      rows([['Plan', PLAN_NAMES[p.plan] + (p.plan === 'complimentary' && p.grants.length ? ' (' + (p.grants.some(function (g) { return g.from_old_app; }) ? 'carried over from the old app' : 'a gift') + (p.grants[0].ends ? ', until ' + day(p.grants[0].ends, true) : '') + ')' : '')],
+        ['Use of the free limits', limitText(p, p)],
+        ['Purchases', p.purchases.length ? h('div', null, p.purchases.map(function (x) { return h('div', null, (x.kind === 'refund' ? 'Refund ' : '') + (x.usd === null ? 'amount unknown' : usd(x.usd)) + ', ' + day(x.at, true) + ', ' + (STORES[x.store] || 'store not named')); })) : 'None'],
+        ['Pro offer', p.offers.length ? h('div', null, p.offers.map(function (e) { return h('div', null, day(e.day) + ': ' + (OFFERS[e.name] || e.name) + (SURFACES[e.surface] ? ' ' + SURFACES[e.surface] : '').replace(' :', ':') + (e.n > 1 ? ', ' + fmt(e.n) + ' times' : '')); })) : 'Nothing seen' + (p.events_since ? ' since ' + day(p.events_since, true) : '')]])];
   }
 
   // ---- signup, first recording, return, purchase ---------------------------------------------------------------------------
@@ -649,26 +827,7 @@
       ] : emptyNote('No new account in this range.'));
   }
 
-  // ---- people: near a limit, most active; the audience -----------------------------------------------------------------------
-  function lastSeen(d) { return d ? day(d) : '—'; }
-  function limitsSection(P) {
-    if (!P) return null;
-    var g = P.near_guests, w = P.near_history;
-    return section('limits', 'Near a free limit', plural(g.at + g.near, 'person', 'people') + ' near the guest limit · ' + plural(w.at + w.near, 'person', 'people') + ' near the history window', [
-      sub3('Guests: ' + fmt(P.guest_limit) + ' on Free', DEFS.limits),
-      g.people.length ? table(['Person', 'Guests', 'Last active'], g.people.map(function (x) { return [personButton(x.id, x.username), fmt(x.n) + ' of ' + fmt(P.guest_limit), lastSeen(x.last_active)]; }), { num: [1] }) : emptyNote('Nobody within two of it.'),
-      g.at + g.near > g.people.length ? emptyNote('Showing the ' + g.people.length + ' active most recently.') : null,
-      sub3('History: the latest ' + fmt(P.window) + ' in each sport on Free'),
-      w.people.length ? table(['Person', 'Closest sport', 'Last active'], w.people.map(function (x) { return [personButton(x.id, x.username), x.sport + ' ' + fmt(x.n) + (x.sports > 1 ? ' (+' + plural(x.sports - 1, 'sport') + ')' : ''), lastSeen(x.last_active)]; }), { wrap: [1] }) : emptyNote('Nobody within two of it.'),
-      w.at + w.near > w.people.length ? emptyNote('Showing the ' + w.people.length + ' active most recently.') : null,
-      note('Everyone can keep recording without a limit. Past the window, older matchups are saved and Pro shows them again.', true)]);
-  }
-  function topSection(P) {
-    if (!P) return null;
-    return section('top', 'Most active people', P.top.length ? '@' + P.top[0].username + ' leads with ' + plural(P.top[0].games, 'matchup') : 'Nobody recorded in this range', [
-      sub3('Matchups recorded in the range', DEFS.top),
-      P.top.length ? table(['Person', 'Matchups', 'Days', 'Sports'], P.top.map(function (x) { return [personButton(x.id, x.username), fmt(x.games), fmt(x.days), fmt(x.sports)]; }), { num: [1, 2, 3] }) : emptyNote('Nobody recorded in this range.')]);
-  }
+  // ---- the audience ----------------------------------------------------------------------------------------------------------
   function audienceSection(A) {
     if (!A) return null;
     var known = A.accounts - A.country_unknown;
@@ -709,62 +868,12 @@
       more);
   }
 
-  // ---- at a glance: the eight questions -----------------------------------------------------------------------------------
-  function glance(o, G, Gp, R, Rp, RT, S, Sp, GU, GUp, PR, PRp) {
-    var pts = o.series.points, a = G.activation, ap = Gp && Gp.activation, P = S.poker, c = GU.conversion_60d, C = o.cost.current;
-    var repeat7 = (RT.repeat || []).filter(function (x) { return x.origin === 'new' && x.days === 7; })[0];
-    var repeat14 = (RT.repeat || []).filter(function (x) { return x.origin === 'new' && x.days === 14; })[0];
-    var totals = C.spendTotals, blended = C.blended;
-    var costSub = null;
-    if (totals.length) {
-      var perV = blended.costPerVerified && blended.costPerVerified[0], perA = blended.costPerActivated && blended.costPerActivated[0];
-      costSub = [perV ? money(perV.cents, perV.currency) + ' per verified' : null, perA ? money(perA.cents, perA.currency) + ' per activated' : (blended.verified ? 'none activated yet' : null)].filter(Boolean).join(' · ') || 'no sign-ups to divide by yet';
-    }
-    var spendPrev = o.cost.previous && totals.length ? (o.cost.previous.spendTotals.filter(function (x) { return x.currency === totals[0].currency; })[0] || { cents: 0 }).cents : null;
-    var cards = [
-      card({ q: 'Attracting new customers?', label: 'New accounts', value: G.accounts_created, cur: G.accounts_created, prev: Gp && Gp.accounts_created, spark: pts.map(function (p) { return p.accounts; }),
-        sub: fmt(G.verified) + ' verified · ' + fmt(G.unverified) + ' not verified yet', help: DEFS.accounts_created }),
-      card({ q: 'Activating?', label: 'Recorded within 7 days', value: a.mature ? xofy(a.recorded_7d, a.mature) : null, na: a.mature ? null : (a.accounts ? 'No account old enough yet' : 'No new account in range'),
-        cur: a.mature ? a.recorded_7d : undefined, prev: ap && ap.recorded_7d, sub: [a.immature ? fmt(a.immature) + ' too new to count yet' : 'of new accounts, verified or not', a.recorded_7d_unverified ? fmt(a.recorded_7d_unverified) + ' not verified' : null].filter(Boolean).join(' · '), help: DEFS.activation }),
-      card({ q: 'Recording games?', label: 'Matchups recorded', value: R.matchups, cur: R.matchups, prev: Rp && Rp.matchups, spark: pts.map(function (p) { return p.matchups; }),
-        sub: plural(R.recorders, 'recorder') + ' · ' + fmt(R.two_plus_days) + ' on 2+ days', help: DEFS.matchups }),
-      card({ q: 'Coming back?', label: 'Recorded again within 7 days', value: repeat7 ? xofy(repeat7.n, repeat7.of) : null, na: repeat7 ? null : 'No recorder old enough yet',
-        sub: [repeat14 ? '14 days: ' + xofy(repeat14.n, repeat14.of) : null, R.reactivated ? fmt(R.reactivated) + ' returning from the old app' : null].filter(Boolean).join(' · ') || 'new accounts whose first matchup was in range', help: DEFS.repeat }),
-      card({ q: 'Poker gaining traction?', label: 'Recurring poker hosts', value: P.recurring_of ? xofy(P.recurring, P.recurring_of) : null, na: P.recurring_of ? null : 'No poker night in the last 60 days',
-        cur: P.recurring_of ? P.recurring : undefined, prev: Sp && Sp.poker.recurring, sub: plural(P.hosts_in_range, 'host') + ' · ' + plural(P.nights_in_range, 'night') + ' in range', help: DEFS.poker }),
-      card({ q: 'Guests becoming customers?', label: 'Guests claimed', value: GU.claimed, cur: GU.claimed, prev: GUp && GUp.claimed,
-        sub: fmt(GU.created) + ' created · ' + (c.guests ? 'claimed within 60 days: ' + xofy(c.claimed_email + c.claimed_link, c.guests) : 'none old enough for the 60-day rate'), help: DEFS.guests_claimed }),
-      card({ q: 'Making money?', label: 'New paid Pro', value: PR.paid_in_range, cur: PR.paid_in_range, prev: PRp && PRp.paid_in_range,
-        sub: fmt(PR.paid_ever) + ' paid ever · ' + fmt(PR.complimentary_now) + ' complimentary', extra: revenueLines(o.purchases && o.purchases.current), help: DEFS.paid }),
-      totals.length
-        ? card({ q: 'Marketing paying off?', label: 'Spend', value: money(totals[0].cents, totals[0].currency), cur: totals[0].cents, prev: spendPrev, dfmt: function (v) { return money(v, totals[0].currency); }, dmin: 2000,
-          extra: totals.length > 1 ? h('div', { class: 'also' }, totals.slice(1).map(function (t) { return h('div', { class: 'num' }, '+ ' + money(t.cents, t.currency)); })) : null, sub: costSub, help: DEFS.cost })
-        : card({ q: 'Marketing paying off?', label: 'Spend', na: 'No spend entered for this range', sub: 'Add it under Manage spend below', help: DEFS.cost }),
-    ];
-    return h('section', { class: 'glance', 'aria-label': 'At a glance' }, h('div', { class: 'cards' }, cards));
-  }
-
-  /** Net money in the range, one line per currency. */
-  function revenueLines(M) {
-    if (!M) return h('div', { class: 'flag' }, 'Revenue not available yet');
-    if (!M.by_currency.length) return h('div', { class: 'also' }, 'No charge in range');
-    return h('div', { class: 'also' }, M.by_currency.map(function (m) { return h('div', { class: 'num' }, money(m.cents, m.currency) + ' net'); }));
-  }
   function minutesText(m) {
     m = Number(m);
     if (m < 1) return 'under a minute';
     if (m < 90) return plural(m, 'minute');
     if (m < 2880) return plural(Math.round(m / 60), 'hour');
     return plural(Math.round(m / 1440), 'day');
-  }
-
-  // ---- trends: two charts -------------------------------------------------------------------------------------------------
-  function trends(o) {
-    var pts = o.series.points, bucket = o.series.bucket, labels = pts.map(function (p) { return seriesLabel(p, bucket); }), pi = partialIndex(pts);
-    return h('section', { class: 'trends', 'aria-label': 'Trends' },
-      h('div', { class: 'two' },
-        h('div', { class: 'panel' }, trendChart({ kind: 'column', title: 'Accounts', labels: labels, partial: pi, series: [{ label: 'Created', values: pts.map(function (p) { return p.accounts; }) }, { label: 'Verified', values: pts.map(function (p) { return p.verified; }) }] })),
-        h('div', { class: 'panel' }, trendChart({ kind: 'column', title: 'Recording', labels: labels, partial: pi, series: [{ label: 'Recorders', values: pts.map(function (p) { return p.recorders; }) }, { label: 'Matchups', values: pts.map(function (p) { return p.matchups; }) }] }))));
   }
 
   // ---- details -----------------------------------------------------------------------------------------------------------
@@ -808,61 +917,21 @@
         tile({ label: 'Accounts created', value: G.accounts_created, cur: G.accounts_created, prev: Gp && Gp.accounts_created, help: DEFS.accounts_created }),
         tile({ label: 'Not verified yet', value: xofy(G.unverified, G.accounts_created), help: DEFS.verified_24h }),
         tile({ label: 'All accounts', value: G.accounts_total_end, sub: fmt(G.accounts_verified_end) + ' verified · ' + fmt(G.accounts_new_end) + ' new · ' + fmt(G.accounts_migrated_end) + ' from the old app', help: DEFS.accounts_total })),
+      sub3('Sign-up and the first week', DEFS.activation + ' ' + DEFS.verified),
       h('div', { class: 'two' }, funnel, cohort),
       firstGame(F),
       a.immature ? note(fmt(a.immature) + ' of the ' + fmt(a.accounts) + ' new accounts are under 7 days old; their first week is not finished, so the fractions leave them out.', true) : null,
     ]);
   }
 
-  function recordingSection(o, R, Rp, RT) {
-    var pts = o.series.points, bucket = o.series.bucket, ev = evState(R.events_since, o.range);
-    var pop = R.population;
-    var popTable = table(['Accounts at the end of the range', 'New accounts', 'From the old app'], [
-      ['Recorders', fmt(pop.new.recorder), fmt(pop.migrated.recorder)],
-      ['Recorded only (appear in others\' matchups)', fmt(pop.new.recorded_only), fmt(pop.migrated.recorded_only)],
-      ['Neither yet', fmt(pop.new.neither), fmt(pop.migrated.neither)]], { num: [1, 2], wrap: [0] });
-    var repeat = RT.repeat.length ? table(['Recorders', 'Recorded again within', 'Count'], RT.repeat.map(function (x) { return [x.origin === 'new' ? 'New accounts' : 'From the old app', x.days + ' days', xofy(x.n, x.of)]; }), { num: [2] }) : emptyNote('No recorder in this range is old enough to measure yet (7 days after their first matchup).');
-    var host = RT.host.length ? table(['Recorders', 'Recorded in', 'Count'], RT.host.map(function (x) { return [x.origin === 'new' ? 'New accounts' : 'From the old app', x.window, xofy(x.n, x.of)]; }), { num: [2] }) : emptyNote('No recorder in this range has lived through a full 30-day window yet.');
-    var acct = RT.account === null ? note('Not measured before 2.1.0 reaches people: this needs app opens.', true)
-      : RT.account.length ? table(['Window after starting', 'What they had done by then', 'Active (opened the app or recorded)'], RT.account.map(function (x) { return [x.window, { recorder: 'Recorder', recorded_only: 'Recorded only', neither: 'Neither' }[x.population], xofy(x.n, x.of)]; }), { num: [2], wrap: [1] }) : emptyNote('No new account started in this range is old enough yet.');
-    var p2h = RT.player_to_host.length ? table(['People first seen in others\' matchups', 'Recorded their own within 30 days'], RT.player_to_host.map(function (x) { return [x.origin === 'new' ? 'New accounts' : 'From the old app', xofy(x.n, x.of)]; }), { num: [1] }) : emptyNote('Nobody first seen in this range is 30 days old yet.');
-    var summary = plural(R.recorders, 'recorder') + ' · ' + plural(R.matchups, 'matchup') + ' · ' + fmt(R.appeared_in_others) + ' only appeared in others\' matchups';
-    return section('recording', 'Recording, players and retention', summary, [
-      h('div', { class: 'tiles' },
-        tile({ label: 'Recorded on 2+ days', value: xofy(R.two_plus_days, R.recorders), cur: R.two_plus_days, prev: Rp && Rp.two_plus_days, help: DEFS.two_plus }),
-        tile({ label: 'First-time recorders', value: R.first_time_new, cur: R.first_time_new, prev: Rp && Rp.first_time_new, sub: 'new accounts', help: DEFS.first_time }),
-        tile({ label: 'Returning hosts', value: R.reactivated, cur: R.reactivated, prev: Rp && Rp.reactivated, sub: 'from the old app', help: DEFS.reactivated }),
-        tile({ label: 'Appeared in others\' matchups', value: R.appeared_in_others, cur: R.appeared_in_others, prev: Rp && Rp.appeared_in_others, sub: 'recorded none themselves', help: DEFS.appeared }),
-        evTile({ label: 'Opened the app only', value: R.opened_only, cur: R.opened_only, prev: Rp && Rp.opened_only, sub: 'no recording, no matchup', help: DEFS.opened_only }, ev)),
-      sub3('Who has done what', DEFS.population), popTable,
-      sub3('Repeat recording', DEFS.repeat), repeat,
-      sub3('Still recording later', DEFS.host), host,
-      sub3('Account retention', DEFS.account), acct,
-      sub3('From player to host', DEFS.player_to_host), p2h,
-      o.messages && o.messages.length ? [sub3('What came of the emails'),
-        table(['Email', 'Sent', 'Recorded within 7 days', 'Within 30 days', 'Unsubscribed'], o.messages.map(function (m) {
-          var name = { first_matchup: 'First matchup recap', inactivity: 'Reminder' + ({ result: ': results', poker: ': poker', discovery: ': other sports' }[m.variant] || ''), first_game: 'First game' }[m.kind] || m.kind;
-          return [name, fmt(m.sent), fmt(m.recorded_7d), fmt(m.recorded_30d), fmt(m.unsubscribed)];
-        }), { num: [1, 2, 3, 4], wrap: [0] }),
-        h('p', { class: 'muted small' }, 'Everyone since each was switched on, not only this range. A matchup recorded afterwards is what counts; opens are not tracked.')] : null,
-      sub3('Accounts that opened the app', DEFS.opened_only),
-      trendChart({ kind: 'line', labels: pts.map(function (p) { return seriesLabel(p, bucket); }), partial: partialIndex(pts), series: [{ label: 'Opened the app', values: pts.map(function (p) { return p.opened_app; }) }], na: 'Not measured before 2.1.0 reaches people. Shown only for periods from the day app opens began to be collected.' }),
-    ]);
-  }
-
-  function sportsSection(o, S, Sp) {
-    var P = S.poker, max = S.sports.length ? S.sports[0].matchups : 1;
-    var rows = S.sports.map(function (s) {
-      return [s.name, fmt(s.matchups), fmt(s.recorders), h('span', { class: 'bar-cell', style: 'width:' + Math.max(2, Math.round((s.matchups / max) * 120)) + 'px', 'aria-hidden': 'true' })];
-    });
-    var top = S.sports.slice(0, 3).map(function (s) { return s.name + ' ' + fmt(s.matchups); }).join(' · ');
-    return section('sports', 'Sports and poker', top || 'No counted matchup in this range', [
-      h('div', { class: 'tiles' },
-        tile({ label: 'Poker hosts in range', value: P.hosts_in_range, cur: P.hosts_in_range, prev: Sp && Sp.poker.hosts_in_range, sub: plural(P.nights_in_range, 'night') + ' recorded' }),
-        tile({ label: 'Recurring poker hosts', value: xofy(P.recurring, P.recurring_of), sub: '3+ nights in the 60 days before ' + day(o.range.to), cur: P.recurring, prev: Sp && Sp.poker.recurring, help: DEFS.poker })),
-      sub3('By sport', DEFS.sports),
-      rows.length ? table(['Sport', 'Matchups', 'Recorders', ''], rows, { num: [1, 2] }) : emptyNote('No counted matchup was recorded in this range.'),
-    ]);
+  function messagesSection(messages) {
+    if (!messages || !messages.length) return null;
+    return section('messages', 'What came of the emails', plural(messages.reduce(function (n, m) { return n + m.sent; }, 0), 'email') + ' sent', [
+      table(['Email', 'Sent', 'Recorded within 7 days', 'Within 30 days', 'Unsubscribed'], messages.map(function (m) {
+        var name = { first_matchup: 'First matchup recap', inactivity: 'Reminder' + ({ result: ': results', poker: ': poker', discovery: ': other sports' }[m.variant] || ''), first_game: 'First game' }[m.kind] || m.kind;
+        return [name, fmt(m.sent), fmt(m.recorded_7d), fmt(m.recorded_30d), fmt(m.unsubscribed)];
+      }), { num: [1, 2, 3, 4], wrap: [0] }),
+      h('p', { class: 'muted small' }, 'Everyone since each was switched on, not only this range. A matchup recorded afterwards is what counts; opens are not tracked.')]);
   }
 
   function guestsSection(o, GU, GUp) {
@@ -905,9 +974,9 @@
   function proSection(o, PR, PRp, M) {
     var ev = evState(PR.events_since, o.range), c = PR.conversion_30d;
     var summary = fmt(PR.paid_in_range) + ' new paid · ' + fmt(PR.paid_ever) + ' paid ever · ' + (PR.saw_offer === null ? 'offer views not measured yet' : fmt(PR.saw_offer) + ' saw the offer');
-    return section('pro', 'Pro: offer and purchases', summary, [
+    return section('pro', 'The Pro offer, charges and refunds in detail', summary, [
       h('div', { class: 'tiles' },
-        evTile({ label: 'Saw the Pro offer', value: PR.saw_offer, cur: PR.saw_offer, prev: PRp && PRp.saw_offer, sub: 'accounts, iPhone only', help: DEFS.offer }, ev),
+        evTile({ label: 'Saw the Pro offer', value: PR.saw_offer, cur: PR.saw_offer, prev: PRp && PRp.saw_offer, sub: 'accounts', help: DEFS.offer }, ev),
         evTile({ label: 'Started a purchase', value: PR.started, cur: PR.started, prev: PRp && PRp.started, help: DEFS.offer }, ev),
         evTile({ label: 'Cancelled in the store', value: PR.cancelled, cur: PR.cancelled, prev: PRp && PRp.cancelled, help: DEFS.offer }, ev),
         evTile({ label: 'Store error', value: PR.failed, cur: PR.failed, prev: PRp && PRp.failed, help: DEFS.offer }, ev),
@@ -917,7 +986,6 @@
       revenuePart(M),
       sub3('Purchase conversion', DEFS.pro_conv),
       c === null ? note('Not measured before 2.1.0 reaches people.', true) : c.shown ? table(['Accounts first shown the offer 30+ days ago', 'Count'], [['Paid for real within 30 days', xofy(c.paid, c.shown)]], { num: [1] }) : emptyNote('Nobody first shown the offer in this range is 30 days old yet.'),
-      note('Web purchases are not tracked here. Purchase reporting has to be verified once with a real production purchase before these numbers can be trusted.', true),
     ]);
   }
 
@@ -1023,7 +1091,7 @@
       if (editing) body.id = editing;
       api(editing ? 'spend_update' : 'spend_add', body).then(function () {
         try { sessionStorage.setItem('mm-currency', f.currency.value.toUpperCase()); } catch (e) { /* ignore */ }
-        var wasEdit = !!editing; reset(); toast(wasEdit ? 'Saved.' : 'Entry added.'); return Promise.all([loadSpendLists(), load(false)]);
+        var wasEdit = !!editing; reset(); toast(wasEdit ? 'Saved.' : 'Entry added.'); return load(true);
       }).catch(function (e) { if (e.message !== 'session ended') msg.textContent = e.message; }).then(function () { submit.disabled = false; });
     } },
       h('label', { class: 'f' }, 'Date', f.date), h('label', { class: 'f' }, 'Channel', f.channel), h('label', { class: 'f' }, 'Amount', f.amount), h('label', { class: 'f' }, 'Currency', f.currency), h('label', { class: 'f' }, 'Note', f.note),
@@ -1059,7 +1127,7 @@
       if (dry) lines.push(h('button', { class: 'btn primary', type: 'button', onclick: function (ev) { ev.target.disabled = true; send(false); } }, 'Import ' + p.rows + ' rows'));
       else { lines.push(h('p', { class: 'ok' }, 'Imported. You can undo this import from the list below.')); toast('Imported ' + p.rows + ' rows.'); }
       result.replaceChildren(h('div', { class: 'note plain' }, lines));
-      if (!dry) { loadSpendLists(); load(false); csv = null; file.value = ''; }
+      if (!dry) { load(true); csv = null; file.value = ''; }
     }
     var how = infoButton('In Ads Manager choose Breakdown > By Day and add the Campaign ID, Ad set ID and Ad ID columns. Nothing is written until you press Import; re-importing the same file replaces its rows instead of adding to them. All spend in the file is counted under the one channel you choose.');
     return h('div', null,
@@ -1080,14 +1148,14 @@
         h('button', { class: 'btn small', type: 'button', onclick: function () { state.fillForm && state.fillForm(e); } }, 'Edit'),
         h('button', { class: 'btn small danger', type: 'button', onclick: function () {
           if (!window.confirm('Delete this entry (' + money(e.cents, e.currency) + ' on ' + day(e.date, true) + ')?')) return;
-          api('spend_delete', { id: e.id }).then(function () { toast('Entry deleted.'); return Promise.all([loadSpendLists(), load(false)]); }).catch(function (er) { if (er.message !== 'session ended') window.alert(er.message); });
+          api('spend_delete', { id: e.id }).then(function () { toast('Entry deleted.'); return load(true); }).catch(function (er) { if (er.message !== 'session ended') window.alert(er.message); });
         } }, 'Delete'))];
     }), { num: [2], wrap: [3] }) : emptyNote('No entries yet.');
     var bt = batches.length ? table(['Imported', 'File', 'Channel', 'Rows', 'Days', 'Total', ''], batches.map(function (b) {
       var totals = Object.keys(b.totals || {}).map(function (c) { return money(b.totals[c], c); }).join(' + ');
       return [when(b.imported_at), b.filename || '', b.channel, fmt(b.rows), day(b.first_day) + ' – ' + day(b.last_day, true), totals, h('button', { class: 'btn small danger', type: 'button', onclick: function () {
         if (!window.confirm('Undo this import? Its ' + b.rows + ' rows are removed (rows a later import replaced are left alone).')) return;
-        api('spend_undo', { batch: b.batch }).then(function (r) { toast('Import undone: ' + r.removed + ' rows removed.'); return Promise.all([loadSpendLists(), load(false)]); }).catch(function (er) { if (er.message !== 'session ended') window.alert(er.message); });
+        api('spend_undo', { batch: b.batch }).then(function (r) { toast('Import undone: ' + r.removed + ' rows removed.'); return load(true); }).catch(function (er) { if (er.message !== 'session ended') window.alert(er.message); });
       } }, 'Undo')];
     }), { num: [3], wrap: [1] }) : emptyNote('No imports yet.');
     // Long lists fold away; whether each is open survives any redraw (an add, a delete, an undo, Refresh).
