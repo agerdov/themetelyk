@@ -150,7 +150,7 @@
 
   // ---- state -----------------------------------------------------------------------------------------------------------
   var state = { token: null, tab: 'overview', range: '30d', bucket: 'day', data: null, spend: null, open: {}, folds: {}, metric: 'matchups', sport: null, sportMetric: 'people', sportSort: 'people', users: {},
-    from: '', to: '', known: false, lines: ['registered', 'ever_engaged', 'activated', 'super'], rolling: ['dau', 'wau', 'mau'], sports: null, players: 'players', feed: 'people' };
+    from: '', to: '', known: false, lines: ['registered', 'ever_engaged', 'activated', 'super'], rolling: ['dau', 'wau', 'mau'], sports: null, players: 'players', feed: 'people', camp: null, marks: { organic: true, paid: true, email: true } };
   try { state.token = sessionStorage.getItem(TOKEN_KEY); } catch (e) { /* storage may be blocked: the session then lasts until reload */ }
   try { state.open = JSON.parse(sessionStorage.getItem(OPEN_KEY) || '{}') || {}; } catch (e) { state.open = {}; }
   var root = document.getElementById('app');
@@ -158,7 +158,7 @@
   function rememberOpen() { try { sessionStorage.setItem(OPEN_KEY, JSON.stringify(state.open)); } catch (e) { /* kept in memory only */ } }
 
   function signOut(message) {
-    state.token = null; state.data = null; state.spend = null; state.users = {}; asked++;
+    state.token = null; state.data = null; state.spend = null; state.users = {}; state.camp = null; asked++;
     var open = document.getElementById('person'); if (open) open.remove();
     try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* nothing to remove */ }
     renderGate(message || '');
@@ -281,8 +281,11 @@
     if (tab === 'more') loadSpendLists();
     refreshBtn.disabled = true;
     content.replaceChildren(h('p', { class: 'spin' }, 'Loading…'));
-    return api(ACTIONS[tab], asking({ bucket: state.bucket, refresh: !!refresh })).then(function (data) {
+    var marked = tab === 'overview' || tab === 'sports' ? api('campaigns', asking()).catch(function () { return null; }) : null;
+    return Promise.all([api(ACTIONS[tab], asking({ bucket: state.bucket, refresh: !!refresh })), marked]).then(function (got) {
+      var data = got[0];
       if (mine !== asked) return;
+      state.camp = got[1];
       refreshBtn.disabled = false;
       var r = data.range;
       stamp.textContent = (r.from ? dates(r.from, r.to) : 'All time to ' + day(r.to, true)) + (data.data_as_of ? ' · as of ' + when(data.data_as_of) : '');
@@ -433,7 +436,7 @@
 
     function draw() {
       var W = Math.max(240, Math.round(wrap.clientWidth || 320));
-      var H = 150, P = { t: 10, r: 8, b: 22, l: 32 };
+      var H = opts.span ? 168 : 150, P = { t: opts.span ? 26 : 10, r: 8, b: 22, l: 32 };
       var n = labels.length;
       var yMax = niceMax(Math.max(0, Math.max.apply(null, all.concat([0]))));
       var pw = W - P.l - P.r, ph = H - P.t - P.b, slot = n ? pw / n : pw;
@@ -443,6 +446,8 @@
       [0, yMax / 2, yMax].filter(function (t, i, a) { return Number.isInteger(t) && a.indexOf(t) === i; }).forEach(function (t) {
         svg.append(sv('line', { class: 'grid', x1: P.l, x2: W - P.r, y1: y(t), y2: y(t) }), sv('text', { x: P.l - 6, y: y(t) + 4, 'text-anchor': 'end' }, fmt(t)));
       });
+      var marks = opts.span ? eventLayer({ starts: opts.span.starts, stops: opts.span.stops, sports: opts.sports || null, x: function (i, f) { return P.l + slot * (i + f); }, top: P.t, height: ph, width: pw, right: W - P.r, tip: tip, wrap: wrap, W: W }) : null;
+      if (marks) svg.append(marks.under);
       var idx = n <= 1 ? [0] : n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1];
       idx.forEach(function (i) { svg.append(sv('text', { x: x(i), y: H - 6, 'text-anchor': i === 0 && n > 2 ? 'start' : i === n - 1 && n > 2 ? 'end' : 'middle' }, labels[i])); });
       if (kind === 'column') {
@@ -470,13 +475,14 @@
         var i = Math.min(n - 1, Math.max(0, Math.floor(((ev.clientX - r.left) / r.width * W - P.l) / slot)));
         tip.replaceChildren(h('div', null, h('b', null, labels[i] + (opts.partial === i ? ' (so far)' : ''))), series.map(function (s, si) {
           return h('div', null, h('span', { style: 'color:' + colors[si] }, '● '), s.label + ': ', s.values[i] === null ? 'not measured' : fmt(s.values[i]));
-        }));
+        }), marks ? marks.at(i) : []);
         tip.hidden = false;
         tip.style.left = Math.max(0, Math.min(wrap.clientWidth - tip.offsetWidth, x(i) / W * r.width - tip.offsetWidth / 2)) + 'px';
       };
       hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
       hit.addEventListener('pointerleave', function () { tip.hidden = true; });
       svg.append(hit);
+      if (marks) svg.append(marks.heads);
       plot.replaceChildren(svg);
     }
     if (unknownAll && opts.na) { plot.replaceChildren(note(opts.na, true)); return wrap; }
@@ -508,12 +514,15 @@
     var cut = lo > 20 && (hi - lo) < lo * 0.5, ticks = ticksFor(cut ? Math.max(0, lo - Math.max(1, (hi - lo) * 0.15)) : 0, Math.max(hi, 2)), y0 = ticks[0], y1 = ticks[ticks.length - 1];
     foot.textContent = (y0 > 0 ? 'The scale starts at ' + fmt(y0) + ', not at 0. ' : '') + (opts.foot || '');
     function draw() {
-      var W = Math.max(260, Math.round(wrap.clientWidth || 320)), H = W < 520 ? 220 : 280, P = { t: 10, r: 12, b: 24, l: Math.max(30, fmt(y1).length * 8 + 10) }, pw = W - P.l - P.r, ph = H - P.t - P.b;
+      var W = Math.max(260, Math.round(wrap.clientWidth || 320)), H = W < 520 ? 228 : 290, P = { t: 24, r: 12, b: 24, l: Math.max(30, fmt(y1).length * 8 + 10) }, pw = W - P.l - P.r, ph = H - P.t - P.b;
       var x = function (i) { return n < 2 ? P.l + pw / 2 : P.l + pw * i / (n - 1); }, y = function (v) { return P.t + ph - (v - y0) / (y1 - y0) * ph; };
       var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': S.map(function (s) { return s.label; }).join(', ') + ' from ' + day(opts.stops[0], true) + ' to ' + day(opts.stops[n - 1], true) });
       ticks.forEach(function (t) { svg.append(sv('line', { class: 'grid', x1: P.l, x2: W - P.r, y1: y(t), y2: y(t) }), sv('text', { x: P.l - 6, y: y(t) + 4, 'text-anchor': 'end' }, fmt(t))); });
       var marks = Math.min(n, W < 520 ? 3 : 6), seen = {};
       for (var q = 0; q < marks; q++) { var i = marks < 2 ? 0 : Math.round(q * (n - 1) / (marks - 1)); if (!seen[i]) svg.append(sv('text', { x: x(i), y: H - 6, 'text-anchor': n < 2 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle' }, day(opts.stops[i], years && W >= 520))); seen[i] = 1; }
+      var starts = opts.starts || opts.stops.map(function (d, i) { return i ? shiftDay(opts.stops[i - 1], 1) : d; });
+      var events = eventLayer({ starts: starts, stops: opts.stops, sports: opts.sports || null, x: function (i, f) { return i === 0 ? x(0) : x(i - 1) + (x(i) - x(i - 1)) * f; }, top: P.t, height: ph, width: pw, right: W - P.r, tip: tip, wrap: wrap, W: W });
+      svg.append(events.under);
       var cross = sv('line', { class: 'cross', y1: P.t, y2: P.t + ph, visibility: 'hidden' }); svg.append(cross);
       S.forEach(function (s) {
         svg.append(sv('path', { class: 'ln', d: s.values.map(function (v, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); }).join(' '), 'stroke-dasharray': s.look.dash, style: 'stroke:' + s.look.color }));
@@ -523,13 +532,13 @@
       var move = function (ev) {
         var r = svg.getBoundingClientRect(), i = Math.min(n - 1, Math.max(0, Math.round(((ev.clientX - r.left) / r.width * W - P.l) / pw * (n - 1)))) || 0;
         cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
-        tip.replaceChildren.apply(tip, [h('div', null, h('b', null, (opts.bucket === 'week' ? 'Up to ' : '') + day(opts.stops[i], true)))].concat(S.slice().sort(function (a, b) { return b.values[i] - a.values[i]; }).map(function (s) { return h('div', { class: 'tiprow' }, swatch(s.look), h('span', null, s.label), h('b', { class: 'num' }, fmt(s.values[i]))); })));
+        tip.replaceChildren.apply(tip, [h('div', null, h('b', null, (opts.bucket === 'week' ? 'Up to ' : '') + day(opts.stops[i], true)))].concat(S.slice().sort(function (a, b) { return b.values[i] - a.values[i]; }).map(function (s) { return h('div', { class: 'tiprow' }, swatch(s.look), h('span', null, s.label), h('b', { class: 'num' }, fmt(s.values[i]))); }), events.at(i)));
         tip.hidden = false;
         tip.style.left = Math.max(0, Math.min(wrap.clientWidth - tip.offsetWidth, x(i) / W * r.width + (x(i) > W / 2 ? -tip.offsetWidth - 12 : 12))) + 'px';
       };
       hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
       hit.addEventListener('pointerleave', function () { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
-      svg.append(hit); plot.replaceChildren(svg);
+      svg.append(hit, events.heads); plot.replaceChildren(svg);
     }
     var filled = false, tv = h('details', { class: 'tv', ontoggle: function () {
       if (filled) return; filled = true;
@@ -552,7 +561,135 @@
   function last(list) { return list[list.length - 1]; }
 
   function seriesLabel(p, bucket) { return bucket === 'week' ? 'Week of ' + day(p.start) : day(p.start); }
+  function spanOf(pts, bucket, to) { return pts.length ? { starts: pts.map(function (p) { return p.start; }), stops: pts.map(function (p) { var d = bucket === 'week' ? shiftDay(p.start, 6) : p.start; return d > to ? to : d; }) } : null; }
   function partialIndex(pts) { for (var i = 0; i < pts.length; i++) if (pts[i].partial) return i; return -1; }
+
+  // ---- campaign events on the graphs ------------------------------------------------------------------------------------
+  var EVENT_KINDS = { organic: 'Organic', paid: 'Paid ads', email: 'Email' };
+  var EVENT_STATUS = { scheduled: 'Scheduled, not sent or shown yet', no_delivery: 'Active, nothing delivered', delivering: 'Delivering', ended: 'Ended', sent: 'Sent' };
+  var EVENT_SPORTS = { poker: 'Poker', smash: 'Smash', pingpong: 'Ping Pong', pool: 'Pool', basketball: 'Basketball', tennis: 'Tennis', golf: 'Golf', pickleball: 'Pickleball', bowling: 'Bowling', dye: 'Dye' };
+  function sportName(k) { return !k ? 'No one sport' : EVENT_SPORTS[k] || k; }
+  function appText(e) { return e.kind === 'email' ? null : e.shows_app === true ? 'App on screen' : e.shows_app === false ? 'No app on screen' : 'App on screen: not checked'; }
+  function eventEnd(e) { return e.ends_on || e.starts_on; }
+  function daysApart(a, b) { var n = function (d) { var p = d.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); }; return Math.round((n(b) - n(a)) / 86400000); }
+  function eventDates(e) { return e.ends_on && e.ends_on !== e.starts_on ? dates(e.starts_on, e.ends_on) : day(e.starts_on, true); }
+  /** The events of the kinds switched on that touch these days. sports: null for all; otherwise those sports and the events of no one sport. */
+  function eventsIn(from, to, sports) {
+    var all = (state.camp && state.camp.events) || [];
+    return all.filter(function (e) { return state.marks[e.kind] && e.starts_on <= to && eventEnd(e) >= from && (!sports || !e.sport || sports.indexOf(e.sport) >= 0); });
+  }
+  function eventNumbers(e) {
+    return [e.views === null ? null : fmt(e.views) + ' views', e.reach === null ? null : (e.kind === 'email' ? fmt(e.reach) + ' received it' : 'reach ' + fmt(e.reach)), e.spend_cents === null ? null : usd(e.spend_cents / 100) + ' spent'].filter(Boolean).join(' · ');
+  }
+  function eventMark(kind) {
+    return sv('svg', { class: 'evmark ' + kind, viewBox: '-6 -6 12 12', width: 11, height: 11, 'aria-hidden': 'true' }, kind === 'paid' ? sv('rect', { x: -4, y: -4, width: 8, height: 8 }) : kind === 'email' ? sv('path', { d: 'M0,-5.5L5.5,0L0,5.5L-5.5,0Z' }) : sv('circle', { r: 4.5 }));
+  }
+  function eventTip(e) {
+    return h('div', { class: 'evtip' }, h('div', null, eventMark(e.kind), ' ', h('b', null, e.name)),
+      h('div', { class: 'muted' }, [eventDates(e), e.platform, e.sport ? sportName(e.sport) : null, appText(e), eventNumbers(e) || null].filter(Boolean).join(' · ')));
+  }
+  var drawn = 0;
+  /**
+   * Shades and marks the events on a chart. x(i, f) is the place f of the way through point i (0 its first day, 1 after its last).
+   * Returns the shading, to go under the data; the heads, to go above everything; and the events of one point, for its tooltip.
+   */
+  function eventLayer(c) {
+    var n = c.stops.length, first = c.starts[0], end = c.stops[n - 1], list = eventsIn(first, end, c.sports), id = 'ev' + (++drawn);
+    var place = function (d, after) {
+      var i = 0; while (i < n - 1 && c.stops[i] < d) i++;
+      return c.x(i, Math.max(0, Math.min(1, (daysApart(c.starts[i], d) + (after ? 1 : 0)) / (daysApart(c.starts[i], c.stops[i]) + 1))));
+    };
+    var under = sv('g', { class: 'events' }), heads = sv('g', { class: 'heads' }), taken = [];
+    under.append(sv('defs', null, Object.keys(EVENT_KINDS).map(function (k) {
+      var stop = function (o, a) { return sv('stop', { offset: o, style: 'stop-color:var(--ev-' + k + ');stop-opacity:' + a }); };
+      return [sv('linearGradient', { id: id + k + 'one', x1: 0, x2: 1, y1: 0, y2: 0 }, stop(0, 0.3), stop(1, 0)), sv('linearGradient', { id: id + k + 'run', x1: 0, x2: 0, y1: 0, y2: 1 }, stop(0, 0.24), stop(1, 0.05))];
+    })));
+    list.forEach(function (e) {
+      var ranged = !!e.ends_on && e.ends_on !== e.starts_on, a = place(e.starts_on < first ? first : e.starts_on), planned = e.status === 'scheduled' || e.status === 'no_delivery';
+      var b = ranged ? place(eventEnd(e) > end ? end : eventEnd(e), true) : a + Math.min(34, Math.max(10, c.width * 0.045));
+      under.append(sv('rect', { x: a.toFixed(1), y: c.top, width: Math.max(3, Math.min(b, c.right) - a).toFixed(1), height: c.height, fill: 'url(#' + id + e.kind + (ranged ? 'run' : 'one') + ')', opacity: planned ? 0.5 : 1 }),
+        sv('line', { class: 'evline ' + e.kind, x1: a.toFixed(1), x2: a.toFixed(1), y1: c.top, y2: c.top + c.height, 'stroke-dasharray': ranged ? null : '3 3' }));
+      var level = 0; while (taken.some(function (t) { return t[1] === level && Math.abs(t[0] - a) < 10; }) && level < 4) level++;
+      taken.push([a, level]);
+      var head = sv('g', { class: 'evhead ' + e.kind, tabindex: 0, role: 'button', 'data-event': e.name, 'aria-label': EVENT_KINDS[e.kind] + ': ' + e.name + ', ' + eventDates(e), transform: 'translate(' + a.toFixed(1) + ',' + (c.top - 6 + level * 11) + ')' },
+        sv('circle', { r: 9, fill: 'transparent' }), e.kind === 'paid' ? sv('rect', { class: 'shape', x: -4, y: -4, width: 8, height: 8 }) : e.kind === 'email' ? sv('path', { class: 'shape', d: 'M0,-5.5L5.5,0L0,5.5L-5.5,0Z' }) : sv('circle', { class: 'shape', r: 4.5 }));
+      var show = function () { c.tip.replaceChildren(eventTip(e), h('div', { class: 'muted' }, 'Click or tap for details')); c.tip.hidden = false; c.tip.style.left = Math.max(0, Math.min(c.wrap.clientWidth - c.tip.offsetWidth, a / c.W * c.wrap.clientWidth - c.tip.offsetWidth / 2)) + 'px'; };
+      head.addEventListener('pointerenter', show); head.addEventListener('focus', show);
+      head.addEventListener('pointerleave', function () { c.tip.hidden = true; }); head.addEventListener('blur', function () { c.tip.hidden = true; });
+      head.addEventListener('click', function () { c.tip.hidden = true; openEvent(e); });
+      head.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openEvent(e); } });
+      heads.append(head);
+    });
+    return { under: under, heads: heads, count: list.length, at: function (i) {
+      var on = list.filter(function (e) { return e.starts_on <= c.stops[i] && eventEnd(e) >= c.starts[i]; });
+      return on.slice(0, 4).map(eventTip).concat(on.length > 4 ? [h('div', { class: 'muted' }, 'and ' + (on.length - 4) + ' more')] : []);
+    } };
+  }
+  /** The next so-many days after an event, next to the same number before it. */
+  function eventAfter(e) {
+    var near = ((state.camp && state.camp.events) || []).filter(function (x) { return x !== e && x.starts_on <= shiftDay(e.starts_on, 6) && eventEnd(x) >= e.starts_on; }).length;
+    if (!e.after) return h('p', { class: 'muted small' }, 'Nothing to count yet.');
+    var of = function (n, before) { return fmt(n) + ' (before: ' + fmt(before) + ')'; };
+    return [table(['From its first day', 'Registered', 'Activated'], e.after.map(function (w) { return [(w.days === 1 ? 'That day' : w.days + ' days') + (w.complete ? '' : ' (so far)'), of(w.registered, w.registered_before), of(w.activated, w.activated_before)]; }), { num: [1, 2], wrap: [0] }),
+      near ? h('p', { class: 'muted small' }, plural(near, 'other event') + ' fell in the same 7 days, so these counts are shared with ' + (near === 1 ? 'it.' : 'them.')) : null,
+      h('p', { class: 'muted small' }, 'Everybody who registered, or recorded a first matchup, in those days; in brackets, the same number of days before. A change seen, not sign-ups this event is known to have brought: other things happen in the same days.')];
+  }
+  function openEvent(e) {
+    var rows = [['Type', EVENT_KINDS[e.kind]], e.status ? ['Status', EVENT_STATUS[e.status] || e.status] : null, ['Date', eventDates(e)], e.platform ? ['Platform', e.platform] : null, ['Sport', sportName(e.sport)], e.kind === 'email' ? null : ['App on screen', e.shows_app === true ? 'Yes, the app is shown' : e.shows_app === false ? 'No, general sports entertainment' : 'Not checked'],
+      e.views === null ? null : ['Views', fmt(e.views)], e.reach === null ? null : [e.kind === 'email' ? 'Received it' : 'Reach', fmt(e.reach)], e.spend_cents === null ? null : ['Spent', usd(e.spend_cents / 100)],
+      e.url ? ['Link', h('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer' }, e.url.replace(/^https?:\/\/(www\.)?/, ''))] : null, e.notes ? ['Notes', e.notes] : null].filter(Boolean);
+    dialog(e.name, Promise.resolve([table(['', ''], rows.map(function (r) { return r; }), { wrap: [1] }), h('h3', null, 'What happened next'), eventAfter(e),
+      e.id ? h('div', { class: 'actions' }, h('button', { class: 'btn small', type: 'button', onclick: function () { editEvent(e); } }, 'Edit'),
+        h('button', { class: 'btn small', type: 'button', onclick: function (ev) { var b = ev.target; if (b.textContent !== 'Delete for good?') { b.textContent = 'Delete for good?'; return; } api('campaign_delete', { id: e.id }).then(function () { eventsChanged('Deleted.'); }).catch(function (x) { toast(x.message); }); } }, 'Delete')) : null]));
+  }
+  function eventsChanged(said) { var box = document.getElementById('person'); if (box) box.close(); toast(said); load(false); }
+  function editEvent(e) {
+    var v = e || { kind: 'organic', starts_on: '' };
+    var field = function (label, el) { return h('label', { class: 'f' }, label, el); };
+    var input = function (name, type, value, more) { return h('input', Object.assign({ class: 'field', name: name, type: type, value: value === null || value === undefined ? '' : String(value) }, more)); };
+    var choose = function (name, pairs, value) { return h('select', { class: 'field', name: name }, pairs.map(function (p) { return h('option', { value: p[0], selected: p[0] === (value || '') }, p[1]); })); };
+    var sports = Object.keys(EVENT_SPORTS).map(function (k) { return [k, EVENT_SPORTS[k]]; });
+    if (v.sport && !EVENT_SPORTS[v.sport]) sports.push([v.sport, v.sport]);
+    var error = h('p', { class: 'note', hidden: true });
+    var form = h('form', { class: 'evform', onsubmit: function (ev) {
+      ev.preventDefault();
+      var get = function (n) { return form.elements.namedItem(n).value.trim(); }, num = function (n) { return get(n) === '' ? null : Math.round(Number(get(n))); };
+      var out = { name: get('name'), kind: get('kind'), platform: get('platform'), starts_on: get('starts_on'), ends_on: get('ends_on'), sport: get('sport'), url: get('url'), status: get('status'), notes: get('notes'), shows_app: get('shows_app') === '' ? null : get('shows_app') === 'yes',
+        spend_cents: get('spend') === '' ? null : Math.round(Number(get('spend')) * 100), views: num('views'), reach: num('reach') };
+      api('campaign_save', { id: e && e.id, event: out }).then(function () { eventsChanged('Saved.'); }).catch(function (x) { error.textContent = x.message; error.hidden = false; });
+    } },
+      field('Name', input('name', 'text', v.name, { required: true, maxlength: 160 })),
+      field('Type', choose('kind', Object.keys(EVENT_KINDS).map(function (k) { return [k, EVENT_KINDS[k]]; }), v.kind)),
+      field('Platform', input('platform', 'text', v.platform, { maxlength: 80 })),
+      field('First day', input('starts_on', 'date', v.starts_on, { required: true })),
+      field('Last day, if it ran longer', input('ends_on', 'date', v.ends_on)),
+      field('Sport', choose('sport', [['', 'No one sport']].concat(sports), v.sport)),
+      field('Status', choose('status', [['', '—']].concat(Object.keys(EVENT_STATUS).map(function (k) { return [k, EVENT_STATUS[k]]; })), v.status)),
+      field('App on screen', choose('shows_app', [['', 'Not checked'], ['yes', 'Yes'], ['no', 'No']], v.shows_app === true ? 'yes' : v.shows_app === false ? 'no' : '')),
+      field('Link', input('url', 'url', v.url, { maxlength: 500 })),
+      field('Spent, $', input('spend', 'number', v.spend_cents === null || v.spend_cents === undefined ? '' : v.spend_cents / 100, { min: 0, step: '0.01' })),
+      field('Views', input('views', 'number', v.views, { min: 0, step: 1 })),
+      field('Reach, or people it reached', input('reach', 'number', v.reach, { min: 0, step: 1 })),
+      field('Notes', h('textarea', { class: 'field', name: 'notes', rows: 3, maxlength: 2000 }, v.notes || '')),
+      error, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Save')));
+    dialog(e ? 'Edit event' : 'Add event', Promise.resolve([form]));
+  }
+  /** Above the graphs: which kinds are drawn, and the events of the dates shown, each opening its details. */
+  function campaignPanel(from, to, redraw) {
+    if (!state.camp) return panel(heading('Campaigns on the graphs'), h('p', { class: 'muted small' }, 'The campaign events could not be loaded. The graphs below are unmarked.'));
+    var inDates = (state.camp.events || []).filter(function (e) { return e.starts_on <= to && eventEnd(e) >= from; });
+    var shown = inDates.filter(function (e) { return state.marks[e.kind]; }).reverse();
+    var week = function (e) { var w = (e.after || [])[1]; return w ? fmt(w.registered) + ' (' + fmt(w.registered_before) + ')' + (w.complete ? '' : ' so far') : '—'; };
+    var list = h('details', { class: 'tv', open: !!state.open.events, ontoggle: function () { state.open.events = list.open; rememberOpen(); } }, h('summary', null, plural(shown.length, 'event') + ' in these dates'),
+      shown.length ? table(['Date', 'Event', 'App shown', 'Numbers', 'Registered in 7 days (7 before)'], shown.map(function (e) {
+        return [h('span', { class: 'nowrap' }, eventDates(e)), h('span', null, eventMark(e.kind), ' ', h('button', { class: 'linkish', type: 'button', onclick: function () { openEvent(e); } }, e.name)), e.kind === 'email' ? '—' : e.shows_app === true ? 'Yes' : e.shows_app === false ? 'No' : 'Not checked', eventNumbers(e) || '—', week(e)];
+      }), { num: [4], wrap: [1, 3] }) : h('p', { class: 'muted small' }, 'None.'));
+    return panel(heading('Campaigns on the graphs'),
+      h('div', { class: 'evbar' }, Object.keys(EVENT_KINDS).map(function (k) {
+        return h('button', { type: 'button', class: 'pickb', 'data-kind': k, 'aria-pressed': String(state.marks[k]), onclick: function () { state.marks[k] = !state.marks[k]; redraw(); } }, eventMark(k), h('span', null, EVENT_KINDS[k]), h('b', { class: 'num' }, fmt(inDates.filter(function (e) { return e.kind === k; }).length)));
+      }), h('button', { class: 'btn small', type: 'button', onclick: function () { editEvent(null); } }, 'Add event')),
+      list);
+  }
 
   // ---- the More tab --------------------------------------------------------------------------------------------------------
   function renderData() {
@@ -618,7 +755,7 @@
   function metricChart(o) {
     var pts = o.series.points, week = o.series.bucket === 'week';
     return h('div', null,
-      trendChart({ labels: pts.map(function (p) { return seriesLabel(p, o.series.bucket); }), partial: partialIndex(pts), series: [{ label: METRICS[state.metric] + (week ? ' each week' : ' each day'), values: pts.map(function (p) { return p[state.metric]; }) }] }),
+      trendChart({ span: spanOf(pts, o.series.bucket, o.range.to), labels: pts.map(function (p) { return seriesLabel(p, o.series.bucket); }), partial: partialIndex(pts), series: [{ label: METRICS[state.metric] + (week ? ' each week' : ' each day'), values: pts.map(function (p) { return p[state.metric]; }) }] }),
       h('p', { class: 'muted small' }, 'Only what happened in each ' + (week ? 'week, Sunday to Saturday' : 'day') + '. A paler bar is still running.'));
   }
   function chartPanel(o) {
@@ -635,7 +772,7 @@
       var pick = function (g) { return linePicker(items.filter(function (x) { return x.group === g; }), state.lines, function (v) { state.lines = v; draw(); }); };
       var on = items.filter(function (x) { return state.lines.indexOf(x.key) >= 0; }), people = on.filter(function (x) { return x.who && x.now; });
       box.replaceChildren(h('div', { class: 'pickrow' }, h('span', { class: 'muted small' }, 'People'), pick('people')), h('div', { class: 'pickrow' }, h('span', { class: 'muted small' }, 'Also'), pick('things')),
-        lineChart({ stops: L.stops, bucket: L.bucket, series: on, foot: 'Totals up to each point, everything before the range included.' + (L.before ? ' + is what the range added.' : '') }),
+        lineChart({ starts: L.starts, stops: L.stops, bucket: L.bucket, series: on, foot: 'Totals up to each point, everything before the range included.' + (L.before ? ' + is what the range added.' : '') }),
         people.length ? h('p', { class: 'small' }, 'See the people: ', people.map(function (x, i) { return [i ? ', ' : '', peopleLinkText(x.label + ' (' + fmt(x.now) + ')', { who: x.who, to: o.range.to }, x.label)]; })) : '');
     };
     draw();
@@ -643,7 +780,7 @@
   }
   function rollingPanel(o) {
     var L = o.lines, box = h('div'), items = [['dau', 'DAU'], ['wau', 'WAU'], ['mau', 'MAU']].map(function (r, i) { return { key: r[0], label: r[1], look: lineLook(i), values: L.rolling[r[0]], now: last(L.rolling[r[0]]) }; });
-    var draw = function () { box.replaceChildren(linePicker(items, state.rolling, function (v) { state.rolling = v; draw(); }), lineChart({ stops: L.stops, bucket: L.bucket, series: items.filter(function (x) { return state.rolling.indexOf(x.key) >= 0; }), foot: 'Different people active in the 1, 7 or 30 days up to each point. Not a running total.' })); };
+    var draw = function () { box.replaceChildren(linePicker(items, state.rolling, function (v) { state.rolling = v; draw(); }), lineChart({ starts: L.starts, stops: L.stops, bucket: L.bucket, series: items.filter(function (x) { return state.rolling.indexOf(x.key) >= 0; }), foot: 'Different people active in the 1, 7 or 30 days up to each point. Not a running total.' })); };
     draw();
     return panel(heading('Active people: DAU, WAU and MAU', DEFS.rolling), box);
   }
@@ -674,6 +811,7 @@
       h('section', { class: 'period', 'aria-label': span }, heading(span, DEFS.period + ' ' + DEFS.sessions),
         h('div', { class: 'tiles' }, t('New accounts', 'accounts', 'joined_in'), t('Newly activated', 'activated', 'activated_in'), t('Matchups', 'matchups'), t('Sessions', 'sessions'), t('People who recorded', 'recorders', 'recorded_in'), t('Guests added', 'guests'), t('Friendships', 'friends')),
         informational(o, inRange)),
+      campaignPanel(o.lines.starts[0], o.lines.stops[o.lines.stops.length - 1], function () { renderOverview(o); }),
       growthPanel(o), rollingPanel(o),
       h('section', { class: 'totals', 'aria-label': 'In all' }, heading(now ? 'In all, up to now' : 'In all, up to ' + day(R.to, true)),
         h('div', { class: 'kv' }, [['Registered users', peopleLink(C.accounts_total, { who: 'joined_in', to: R.to }, 'Registered users')], ['Matchups', fmt(C.matchups_total)], ['Guests', fmt(C.guests_total)], ['Friendships', fmt(C.friends_total)],
@@ -846,9 +984,9 @@
           h('button', { class: 'btn small', type: 'button', onclick: function () { change(S.map(function (s) { return s.key; })); } }, 'Choose all'), h('button', { class: 'btn small', type: 'button', onclick: function () { change([]); } }, 'Clear')),
         h('h4', null, 'Matchups by sport, running total'),
         on.length > 1 || !on.length ? null : h('p', { class: 'muted small' }, on[0].name + ': ' + fmt(item('matchups')(on[0]).now) + ' matchups'),
-        lineChart({ stops: L.stops, bucket: L.bucket, series: on.map(item('matchups')), foot: 'All matchups recorded up to each point.' }),
+        lineChart({ starts: L.starts, stops: L.stops, bucket: L.bucket, series: on.map(item('matchups')), sports: on.map(function (s) { return s.key; }), foot: 'All matchups recorded up to each point.' }),
         h('div', { class: 'h3row split' }, h('h4', null, 'Players by sport, running total'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Which players' }, PLAYERS.map(function (p) { return h('button', { type: 'button', 'data-players': p[0], 'aria-pressed': String(p[0] === state.players), onclick: function () { state.players = p[0]; draw(); } }, p[1]); }))),
-        lineChart({ stops: L.stops, bucket: L.bucket, series: on.map(item(state.players)), foot: { players: 'Different people who were ever in a completed matchup, with or without an account.', registered: 'Players who had an account at each point, whoever recorded the matchup.', guests: 'Players without an account at each point.', recorded: 'Accounts that entered a matchup of the sport themselves.' }[state.players] }),
+        lineChart({ starts: L.starts, stops: L.stops, bucket: L.bucket, series: on.map(item(state.players)), sports: on.map(function (s) { return s.key; }), foot: { players: 'Different people who were ever in a completed matchup, with or without an account.', registered: 'Players who had an account at each point, whoever recorded the matchup.', guests: 'Players without an account at each point.', recorded: 'Accounts that entered a matchup of the sport themselves.' }[state.players] }),
         on.length ? h('div', null, h('p', { class: 'muted small' }, 'Numbers beside the sports: ' + unit[1].toLowerCase() + (L.sports[0].before ? '; + is what the range added.' : '.')),
           table(['Sport', 'Matchups', 'All players', 'Registered', 'Guests', 'Recorded it'], on.map(function (s) {
             var n = function (m) { return last(s.totals[m]); }, to = o.range.to;
@@ -874,7 +1012,7 @@
       var s = live.filter(function (x) { return x.key === state.sport; })[0];
       if (!s) { chartBox.replaceChildren(emptyNote('No matchup yet.')); return; }
       chartBox.replaceChildren(h('div', { class: 'pick' }, select('Sport', live.map(function (x) { return [x.key, x.name]; }), state.sport, function (v) { state.sport = v; chart(); }), select('Show', Object.keys(USE).map(function (k) { return [k, USE[k]]; }), state.sportMetric, function (v) { state.sportMetric = v; chart(); })),
-        trendChart({ labels: o.points.map(function (p) { return seriesLabel(p, o.range.bucket); }), partial: partialIndex(o.points), series: [{ label: s.name + ', ' + USE[state.sportMetric].toLowerCase() + ' each ' + o.range.bucket, values: o.points.map(function (p) { return p.by[s.key] ? p.by[s.key][state.sportMetric] : 0; }) }] }));
+        trendChart({ span: spanOf(o.points, o.range.bucket, o.range.to), sports: [s.key], labels: o.points.map(function (p) { return seriesLabel(p, o.range.bucket); }), partial: partialIndex(o.points), series: [{ label: s.name + ', ' + USE[state.sportMetric].toLowerCase() + ' each ' + o.range.bucket, values: o.points.map(function (p) { return p.by[s.key] ? p.by[s.key][state.sportMetric] : 0; }) }] }));
     };
     var draw = function () {
       var k = state.sportSort, get = function (s) { return k === 'change' ? s.people - (s.prev ? s.prev.people : 0) : k === 'last_day' ? (s.last_day || '') : s[k]; };
@@ -892,6 +1030,7 @@
     chart(); draw();
     var custom = o.custom.filter(function (c) { return c.matchups; });
     build(clear(content), null, [
+      campaignPanel(o.lines.starts[0], o.lines.stops[o.lines.stops.length - 1], function () { renderSports(o); }),
       sportGrowth(o),
       panel(heading(all ? 'Every sport, since the beginning' : 'Sports in these ' + o.range.days + ' days', DEFS.sport_people + ' ' + DEFS.sessions), live.length ? tableBox : emptyNote('No matchup yet.')),
       panel(heading('One sport, each ' + o.range.bucket), chartBox),
