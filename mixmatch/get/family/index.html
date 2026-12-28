@@ -2,46 +2,82 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#24104f">
 <title>Who “always wins” at family game night? · MixMatch</title>
-<meta name="description" content="Monopoly, Euchre, Catan, or a custom game only your family plays: add everyone, enter the scores, and every result is saved.">
+<meta name="description" content="Enter the scores. Every result is saved.">
 <meta property="og:title" content="Who “always wins” at family game night?">
-<meta property="og:description" content="Monopoly, Euchre, Catan, or a custom game only your family plays: add everyone, enter the scores, and every result is saved.">
+<meta property="og:description" content="Enter the scores. Every result is saved.">
 <meta name="robots" content="noindex">
+<script>
+// which button leads: set before the page is drawn, so nothing jumps
+(function (u) { var d = document.documentElement; d.className = /Android/.test(u) ? 'android' : /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : 'desktop'; })(navigator.userAgent);
+</script>
 <style>
+  @font-face{font-family:MM;src:url(../head.ttf) format("truetype");font-weight:800;font-display:swap}
   *{box-sizing:border-box}
-  body{margin:0;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#2a1060;color:#fff;text-align:center}
-  main{max-width:30rem;margin:0 auto;padding:1.25rem 1.25rem 3rem}
-  .name{font-weight:700;letter-spacing:.02em;margin:0 0 .5rem}
-  .art{display:block;height:5.5rem;width:auto;max-width:100%;margin:0 auto .75rem}
-  h1{font-size:1.7rem;line-height:1.15;margin:0 0 .6rem}
-  p{margin:0 0 .75rem}
-  .get{display:block;background:#fff;color:#4a17a3;font-weight:700;font-size:1.15rem;text-decoration:none;border-radius:14px;padding:.95rem 1rem;margin:1.1rem 0 .5rem}
-  .get.web{background:transparent;color:#fff;border:2px solid #fff;margin-top:.6rem;padding:.8rem 1rem}
-  .get:focus-visible{outline:3px solid #7dff6b;outline-offset:3px}
-  .fine{font-size:.9rem;color:#d9c9ff} .fine a{color:#fff}
-  h2{font-size:1.2rem;margin:2rem 0 .75rem}
-  .shot{display:block;width:19rem;max-width:100%;height:auto;margin:0 auto;border-radius:22px;border:6px solid #160733}
-  footer{font-size:.9rem;color:#d9c9ff} footer a{color:#fff}
+  body{margin:0;font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#fff;background:#24104f radial-gradient(120% 60% at 50% 0,#4b1f9c 0,#24104f 70%) no-repeat;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:30rem;margin:0 auto;padding:0 1.25rem}
+  a{color:inherit}
+  header{display:flex;align-items:center;justify-content:space-between;padding-top:max(.7rem,env(safe-area-inset-top));min-height:3.4rem}
+  .brand{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1.1rem}
+  .brand img{height:2rem;width:auto}
+  .signin{font-size:.95rem;color:#dccfff;text-decoration:none;padding:.6rem 0 .6rem 1rem}
+  h1,h2{font-family:MM,"Arial Narrow",-apple-system,sans-serif;font-weight:800;line-height:1.02;margin:0;text-wrap:balance}
+  h1{font-size:clamp(2.3rem,11vw,3rem);margin:.9rem 0 .5rem;text-align:center}
+  .lead{margin:0 auto;max-width:22rem;text-align:center;color:#e6dcff;text-wrap:balance}
+  .actions{display:flex;flex-direction:column;gap:.6rem;margin:1.1rem 0 0}
+  .btn{display:flex;align-items:center;justify-content:center;min-height:3.25rem;padding:.6rem 1rem;border-radius:999px;font-weight:700;font-size:1.1rem;text-decoration:none;text-align:center;border:2px solid rgba(255,255,255,.45)}
+  .btn:focus-visible,.signin:focus-visible,footer a:focus-visible{outline:3px solid #7dff6b;outline-offset:3px}
+  /* iPhone: the store leads. Android and computers: the web app leads (Google Play leads on Android once it is public). */
+  .store,.desktop .web,.android .web{background:#fff;color:#3c148f;border-color:#fff;box-shadow:0 10px 30px rgba(10,0,40,.45)}
+  .desktop .store,.android .store{background:transparent;color:#fff;border-color:rgba(255,255,255,.45);box-shadow:none}
+  .desktop .web,.android .web{order:-1}
+  .android.play .play{order:-2;background:#fff;color:#3c148f;border-color:#fff}
+  .android.play .web{background:transparent;color:#fff;border-color:rgba(255,255,255,.45);box-shadow:none}
+  .small{font-size:.82rem;color:#bcabec;text-align:center;margin:.7rem 0 0}
+  figure{margin:0;border-radius:26px;background:#eee9f8;border:7px solid #12062e;overflow:hidden;box-shadow:0 24px 60px rgba(8,0,32,.55)}
+  figure img{display:block;width:100%;height:auto}
+  .hero-shot{margin:1.4rem auto 0;max-width:22rem}
+  section.more{padding-top:3rem}
+  section.more h2{font-size:2rem;text-align:center;margin-bottom:1rem}
+  section.more figure{max-width:22rem;margin:0 auto}
+  section.more > div + div{margin-top:3rem}
+  .again{max-width:22rem;margin:2.5rem auto 0}
+  footer{text-align:center;font-size:.85rem;color:#bcabec;padding:2.5rem 0 calc(1.5rem + env(safe-area-inset-bottom))}
+  @media (min-width:56rem){
+    .wrap{max-width:66rem;padding:0 2rem}
+    .hero{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center;min-height:36rem;padding:1.5rem 0}
+    h1{font-size:4.2rem;text-align:left;margin-top:0}
+    .lead,.hero .small{text-align:left;margin-left:0;max-width:26rem;font-size:1.15rem}
+    .hero .small{font-size:.85rem}
+    .hero .actions{max-width:21rem;margin-top:1.8rem}
+    .hero-shot{margin:0 auto;max-width:25rem}
+    section.more{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:start;padding-top:4rem}
+    section.more > div + div{margin-top:0}
+  }
 </style>
 </head>
 <body>
+<div class="wrap">
+<header><span class="brand"><img src="mark.webp" width="148" height="120" alt="">MixMatch</span><a class="signin" data-count="sign_in" href="/mixmatch/sign-in?from=family">Sign in</a></header>
 <main>
-<p class="name">MixMatch</p>
-<img class="art" src="art.webp" width="480" height="389" alt="">
+<div class="hero">
+<div>
 <h1>Who “always wins” at family game night?</h1>
-<p>Monopoly, Euchre, Catan, or a custom game only your family plays: add everyone, enter the scores, and every result is saved.</p>
-<a class="get" data-count="app_store" href="https://apps.apple.com/app/apple-store/id6753729294?pt=128198122&amp;ct=holiday-family&amp;mt=8">Get it on the App Store</a>
-<a class="get web" data-count="web_start" href="/mixmatch/create-account?from=family">Start free in your browser</a>
-<p class="fine">Free. MixMatch Pro is optional: $2.99 once.<br>Have an account? <a data-count="sign_in" href="/mixmatch/sign-in?from=family">Sign in</a></p>
-<h2>Every result, saved</h2>
-<img class="shot" src="screen1.webp" width="640" height="1486" alt="Saved family games in MixMatch: Monopoly, Euchre and Catan with scores and winners">
-<h2>Your own game, your own rules</h2>
-<img class="shot" src="screen2.webp" width="640" height="1277" alt="Making a custom game called Skyjo, where the lowest score wins">
-<a class="get" data-count="app_store" href="https://apps.apple.com/app/apple-store/id6753729294?pt=128198122&amp;ct=holiday-family&amp;mt=8">Get it on the App Store</a>
-<a class="get web" data-count="web_start" href="/mixmatch/create-account?from=family">Start free in your browser</a>
-<footer><a href="/mixmatch/privacy/">Privacy</a> · <a href="mailto:alan@themetelyk.com">Contact</a> · Metelyk LLC</footer>
+<p class="lead">Enter the scores. Every result is saved.</p>
+<div class="actions"><a class="btn store" data-count="app_store" href="https://apps.apple.com/app/apple-store/id6753729294?pt=128198122&amp;ct=holiday-family&amp;mt=8">Get it on the App Store</a><a class="btn web" data-count="web_start" href="/mixmatch/create-account?from=family">Continue on web</a></div>
+</div>
+<figure class="hero-shot"><img src="hero.webp" width="720" height="651" alt="A saved game of Catan in MixMatch: Mom first, Emma second, Eli third, Dad last" fetchpriority="high"></figure>
+</div>
+<section class="more">
+<div><h2>The record settles it</h2><figure><img src="screen1.webp" width="720" height="1340" alt="Saved family games: Monopoly, Euchre and Catan with scores and winners" loading="lazy"></figure></div>
+<div><h2>Even your own games</h2><figure><img src="screen2.webp" width="720" height="1030" alt="Making a custom game where the lowest score wins" loading="lazy"></figure></div>
+</section>
+<div class="actions again"><a class="btn store" data-count="app_store" href="https://apps.apple.com/app/apple-store/id6753729294?pt=128198122&amp;ct=holiday-family&amp;mt=8">Get it on the App Store</a><a class="btn web" data-count="web_start" href="/mixmatch/create-account?from=family">Continue on web</a></div>
 </main>
+<footer><a href="/mixmatch/privacy/">Privacy</a> · <a href="mailto:alan@themetelyk.com">Contact</a> · Metelyk LLC</footer>
+</div>
 <script>
 (function () {
   var ua = navigator.userAgent, app = /[?&]test=1/.test(location.search) ? 'test' : /Instagram/.test(ua) ? 'instagram' : /FBAN|FBAV|FB_IAB/.test(ua) ? 'facebook' : 'other';
