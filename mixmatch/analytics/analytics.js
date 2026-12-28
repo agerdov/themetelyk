@@ -638,6 +638,7 @@
   function openEvent(e) {
     var rows = [['Type', EVENT_KINDS[e.kind]], e.status ? ['Status', EVENT_STATUS[e.status] || e.status] : null, ['Date', eventDates(e)], e.platform ? ['Platform', e.platform] : null, ['Sport', sportName(e.sport)], e.kind === 'email' ? null : ['App on screen', e.shows_app === true ? 'Yes, the app is shown' : e.shows_app === false ? 'No, general sports entertainment' : 'Not checked'],
       e.views === null ? null : ['Views', fmt(e.views)], e.reach === null ? null : [e.kind === 'email' ? 'Received it' : 'Reach', fmt(e.reach)], e.spend_cents === null ? null : ['Spent', usd(e.spend_cents / 100)],
+      e.landing ? ['Ad page', fmt(e.landing.visits) + ' visits (' + fmt(e.landing.visits_in_app) + ' inside Instagram or Facebook) · ' + fmt(e.landing.app_store) + ' App Store taps · ' + fmt(e.landing.web_start) + ' browser starts · ' + fmt(e.landing.web_signups) + ' web sign-ups. Counted from Dec 28; installs are not counted.'] : null,
       e.url ? ['Link', h('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer' }, e.url.replace(/^https?:\/\/(www\.)?/, ''))] : null, e.notes ? ['Notes', e.notes] : null].filter(Boolean);
     dialog(e.name, Promise.resolve([table(['', ''], rows.map(function (r) { return r; }), { wrap: [1] }), h('h3', null, 'What happened next'), eventAfter(e),
       e.id ? h('div', { class: 'actions' }, h('button', { class: 'btn small', type: 'button', onclick: function () { editEvent(e); } }, 'Edit'),

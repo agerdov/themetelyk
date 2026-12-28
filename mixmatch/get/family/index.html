@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Who “always wins” at family game night? · MixMatch for iPhone</title>
+<title>Who “always wins” at family game night? · MixMatch</title>
 <meta name="description" content="Monopoly, Euchre, Catan, or a custom game only your family plays: add everyone, enter the scores, and every result is saved.">
 <meta property="og:title" content="Who “always wins” at family game night?">
 <meta property="og:description" content="Monopoly, Euchre, Catan, or a custom game only your family plays: add everyone, enter the scores, and every result is saved.">
@@ -13,12 +13,13 @@
   body{margin:0;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#2a1060;color:#fff;text-align:center}
   main{max-width:30rem;margin:0 auto;padding:1.25rem 1.25rem 3rem}
   .name{font-weight:700;letter-spacing:.02em;margin:0 0 .5rem}
-  .art{display:block;height:8.5rem;width:auto;max-width:100%;margin:0 auto .75rem}
-  h1{font-size:2rem;line-height:1.15;margin:0 0 .6rem}
+  .art{display:block;height:5.5rem;width:auto;max-width:100%;margin:0 auto .75rem}
+  h1{font-size:1.7rem;line-height:1.15;margin:0 0 .6rem}
   p{margin:0 0 .75rem}
   .get{display:block;background:#fff;color:#4a17a3;font-weight:700;font-size:1.15rem;text-decoration:none;border-radius:14px;padding:.95rem 1rem;margin:1.1rem 0 .5rem}
+  .get.web{background:transparent;color:#fff;border:2px solid #fff;margin-top:.6rem;padding:.8rem 1rem}
   .get:focus-visible{outline:3px solid #7dff6b;outline-offset:3px}
-  .fine{font-size:.9rem;color:#d9c9ff}
+  .fine{font-size:.9rem;color:#d9c9ff} .fine a{color:#fff}
   h2{font-size:1.2rem;margin:2rem 0 .75rem}
   .shot{display:block;width:19rem;max-width:100%;height:auto;margin:0 auto;border-radius:22px;border:6px solid #160733}
   footer{font-size:.9rem;color:#d9c9ff} footer a{color:#fff}
@@ -30,14 +31,29 @@
 <img class="art" src="art.webp" width="480" height="389" alt="">
 <h1>Who “always wins” at family game night?</h1>
 <p>Monopoly, Euchre, Catan, or a custom game only your family plays: add everyone, enter the scores, and every result is saved.</p>
-<a class="get" href="https://apps.apple.com/app/apple-store/id6753729294?pt=128198122&amp;ct=holiday-family&amp;mt=8">Get it on the App Store</a>
-<p class="fine">Free on the App Store, for iPhone. MixMatch Pro is optional: $2.99 once.</p>
+<a class="get" data-count="app_store" href="https://apps.apple.com/app/apple-store/id6753729294?pt=128198122&amp;ct=holiday-family&amp;mt=8">Get it on the App Store</a>
+<a class="get web" data-count="web_start" href="/mixmatch/create-account?from=family">Start free in your browser</a>
+<p class="fine">Free. MixMatch Pro is optional: $2.99 once.<br>Have an account? <a data-count="sign_in" href="/mixmatch/sign-in?from=family">Sign in</a></p>
 <h2>Every result, saved</h2>
 <img class="shot" src="screen1.webp" width="640" height="1486" alt="Saved family games in MixMatch: Monopoly, Euchre and Catan with scores and winners">
 <h2>Your own game, your own rules</h2>
 <img class="shot" src="screen2.webp" width="640" height="1277" alt="Making a custom game called Skyjo, where the lowest score wins">
-<a class="get" href="https://apps.apple.com/app/apple-store/id6753729294?pt=128198122&amp;ct=holiday-family&amp;mt=8">Get it on the App Store</a>
+<a class="get" data-count="app_store" href="https://apps.apple.com/app/apple-store/id6753729294?pt=128198122&amp;ct=holiday-family&amp;mt=8">Get it on the App Store</a>
+<a class="get web" data-count="web_start" href="/mixmatch/create-account?from=family">Start free in your browser</a>
 <footer><a href="/mixmatch/privacy/">Privacy</a> · <a href="mailto:alan@themetelyk.com">Contact</a> · Metelyk LLC</footer>
 </main>
+<script>
+(function () {
+  var ua = navigator.userAgent, app = /[?&]test=1/.test(location.search) ? 'test' : /Instagram/.test(ua) ? 'instagram' : /FBAN|FBAV|FB_IAB/.test(ua) ? 'facebook' : 'other';
+  if (/bot|crawler|spider|facebookexternalhit|HeadlessChrome/i.test(ua)) return;
+  function count(event) {
+    try { fetch('https://iowplamkjatrmywvhrwz.supabase.co/rest/v1/rpc/log_web_count', { method: 'POST', keepalive: true, headers: { apikey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlvd3BsYW1ramF0cm15d3Zocnd6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDI1MzcsImV4cCI6MjExMjI3ODUzN30.aZNnEgkBB5ymFaWgvKLqfu26bURmZISufu3JEr-MwUw', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_page: 'family', p_event: event, p_app: app }) }).catch(function () {}); } catch (e) {}
+  }
+  try { localStorage.setItem('mm-ad', JSON.stringify({ page: 'family', at: Date.now() })); } catch (e) {}
+  count('visit');
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[data-count]'); if (a) count(a.getAttribute('data-count')); });
+})();
+</script>
 </body>
 </html>
